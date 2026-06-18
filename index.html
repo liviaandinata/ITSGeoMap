@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ITS GeoMap — Peta Interaktif Kampus ITS</title>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/3.0.0/Control.FullScreen.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/3.0.0/Control.FullScreen.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;0,9..144,900;1,9..144,400;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --ink:      #243E80;
+      --ink2:     #1a3068;
+      --ink3:     #007BC0;
+      --gold:     #FFD700;
+      --gold2:    #FFF200;
+      --gold3:    #FFED4A;
+      --cream:    #EEF4FF;
+      --slate:    #75BEDE;
+      --slate2:   #B8D8E8;
+      --white:    #FFFFFF;
+      --bg:       #F0F5FF;
+      --surface:  #FFFFFF;
+      --border:   #C0D8EE;
+      --sidebar-w: 340px;
+      --topbar-h:  60px;
+      --radius-sm: 8px;
+      --radius:    12px;
+      --radius-lg: 20px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ═══ TOPBAR ═══ */
+    #topbar {
+      height: var(--topbar-h);
+      background: var(--ink);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 1100;
+      flex-shrink: 0;
+      position: relative;
+    }
+    #topbar::after {
+      content: '';
+      position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent 0%, #FFD166 20%, #FFE8A0 50%, #FFD166 80%, transparent 100%);
+      box-shadow: 0 0 16px rgba(212,146,42,0.5);
+    }
+    .logo-wrap { display: flex; align-items: center; cursor: pointer; flex-shrink: 0; }
+    .logo-wrap img { height: 36px; width: auto; object-fit: contain; }
+    .pipe { width: 1px; height: 28px; background: rgba(255,255,255,0.1); flex-shrink: 0; }
+    .brand { flex-shrink: 0; }
+    .brand-title { font-family: 'Fraunces', serif; font-style: italic; font-weight: 700; font-size: 18px; color: var(--gold2); line-height: 1; }
+    .brand-sub { font-family: 'DM Mono', monospace; font-size: 8px; color: rgba(255,255,255,0.3); letter-spacing: 2.5px; text-transform: uppercase; margin-top: 3px; }
+    #search-wrap { flex: 1; max-width: 380px; position: relative; }
+    #search-input {
+      width: 100%; height: 36px;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--radius-sm); padding: 0 14px 0 38px;
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px;
+      color: rgba(255,255,255,0.9); outline: none;
+      transition: background .2s, border-color .2s, box-shadow .2s;
+    }
+    #search-input::placeholder { color: rgba(255,255,255,0.25); }
+    #search-input:focus { background: rgba(255,255,255,0.11); border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,146,42,0.15); }
+    .search-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,0.3); pointer-events: none; }
+    #search-results {
+      position: absolute; top: calc(100% + 8px); left: 0; right: 0;
+      background: var(--surface); border-radius: var(--radius);
+      box-shadow: 0 16px 48px rgba(10,15,30,.2);
+      display: none; z-index: 9999; border: 1px solid var(--border);
+      overflow: hidden; max-height: 300px; overflow-y: auto;
+    }
+    #search-results.show { display: block; }
+    .sr-item { padding: 9px 13px; cursor: pointer; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center; transition: background .1s; }
+    .sr-item:last-child { border: none; }
+    .sr-item:hover { background: var(--bg); }
+    .sr-ico { font-size: 18px; flex-shrink: 0; }
+    .sr-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+    .sr-sub  { font-size: 11px; color: var(--slate); margin-top: 1px; }
+    .count-pill {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 100px; padding: 5px 14px; flex-shrink: 0;
+    }
+    .cp-num { font-family: 'Fraunces', serif; font-size: 17px; font-weight: 700; color: var(--gold2); line-height: 1; }
+    .cp-label { font-size: 10px; color: rgba(255,255,255,0.4); font-weight: 500; line-height: 1.3; }
+    #tog-btn {
+      width: 36px; height: 36px; flex-shrink: 0;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--radius-sm); color: rgba(255,255,255,0.7); font-size: 16px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: background .18s, border-color .18s, color .18s;
+    }
+    #tog-btn:hover { background: rgba(255,255,255,0.12); border-color: var(--gold); color: var(--gold2); }
+
+    /* ═══ LAYOUT ═══ */
+    #main { display: flex; flex: 1; overflow: hidden; }
+
+    /* ═══ SIDEBAR ═══ */
+    #sidebar {
+      width: var(--sidebar-w); background: var(--ink2);
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: width .35s cubic-bezier(.4,0,.2,1), opacity .3s;
+      flex-shrink: 0;
+    }
+    #sidebar.closed { width: 0; opacity: 0; pointer-events: none; }
+
+    /* Sidebar Header */
+    .sb-header {
+      padding: 16px 16px 0; flex-shrink: 0;
+    }
+    .sb-eyebrow { font-family: 'DM Mono', monospace; font-size: 8px; color: var(--gold); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 4px; }
+    .sb-headline { font-family: 'Fraunces', serif; font-style: italic; font-weight: 300; font-size: 22px; color: var(--white); line-height: 1.05; margin-bottom: 14px; }
+    .sb-headline span { font-weight: 700; font-style: normal; color: var(--gold2); }
+
+    /* Stats Bar */
+    .stats-bar {
+      display: flex; margin: 0 16px 14px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: var(--radius); overflow: hidden; flex-shrink: 0;
+    }
+    .stat-box { flex: 1; padding: 9px 6px; text-align: center; border-right: 1px solid rgba(255,255,255,0.07); }
+    .stat-box:last-child { border-right: none; }
+    .stat-box-n { font-family: 'Fraunces', serif; font-size: 18px; font-weight: 700; color: var(--gold2); line-height: 1; }
+    .stat-box-l { font-size: 8.5px; color: rgba(255,255,255,0.3); text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px; font-weight: 600; }
+
+    /* ═══ TABS ═══ */
+    .tab-bar {
+      display: flex; gap: 4px; padding: 0 16px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.12); flex-shrink: 0;
+    }
+    .tab-btn {
+      flex: 1; padding: 8px 0; cursor: pointer; border: none; outline: none;
+      background: rgba(255,255,255,0.05); border-radius: var(--radius-sm);
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; font-weight: 600;
+      color: rgba(255,255,255,0.4);
+      transition: background .2s, color .2s;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .tab-btn.active { background: var(--gold); color: var(--ink); }
+    .tab-btn:not(.active):hover { background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.8); }
+
+    /* ═══ TAB PANELS ═══ */
+    .tab-panel { display: none; flex: 1; overflow-y: auto; flex-direction: column; min-height: 0; }
+    .tab-panel.active { display: flex; }
+    .tab-panel::-webkit-scrollbar { width: 3px; }
+    .tab-panel::-webkit-scrollbar-track { background: transparent; }
+    .tab-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+
+    /* ═══ PANEL FAKULTAS ═══ */
+    #panel-fak { padding: 12px 12px 0; gap: 0; }
+
+    /* Fakultas Accordion */
+    .fak-group { margin-bottom: 8px; border-radius: var(--radius); overflow: hidden; border: 1px solid rgba(255,255,255,0.15); }
+    .fak-group-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 13px; cursor: pointer;
+      background: rgba(255,255,255,0.06);
+      transition: background .18s;
+      user-select: none;
+    }
+    .fak-group-header:hover { background: rgba(255,255,255,0.08); }
+    .fak-group-header.open { background: rgba(212,146,42,0.1); border-bottom: 1px solid rgba(255,255,255,0.07); }
+    .fak-icon { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .fak-header-info { flex: 1; min-width: 0; }
+    .fak-name { font-size: 11.5px; font-weight: 700; color: var(--white); line-height: 1.3; }
+    .fak-meta { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+    .fak-acro { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--gold); letter-spacing: 0.5px; }
+    .fak-count-badge {
+      font-size: 9px; padding: 1px 7px; border-radius: 100px;
+      background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.4);
+      font-weight: 600;
+    }
+    .fak-chevron {
+      color: rgba(255,255,255,0.3); font-size: 10px;
+      transition: transform .25s; flex-shrink: 0;
+    }
+    .fak-group-header.open .fak-chevron { transform: rotate(180deg); color: var(--gold); }
+
+    /* Prodi chips inside accordion */
+    .fak-group-body {
+      max-height: 0; overflow: hidden;
+      transition: max-height .3s cubic-bezier(.4,0,.2,1);
+      background: rgba(0,0,0,0.12);
+    }
+    .fak-group-body.open { max-height: 600px; }
+    .fak-prodi-section { padding: 10px 13px 12px; }
+    .fak-prodi-label { font-family: 'DM Mono', monospace; font-size: 8.5px; color: rgba(255,255,255,0.25); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; }
+    .fak-prodi-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+    .fak-prodi-chip {
+      font-size: 10px; padding: 3px 9px;
+      background: rgba(255,255,255,0.06); border-radius: 100px;
+      color: rgba(255,255,255,0.55); font-weight: 500;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .fak-gedung-label { font-family: 'DM Mono', monospace; font-size: 8.5px; color: rgba(255,255,255,0.25); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+    .fak-gedung-list { display: flex; flex-direction: column; gap: 4px; }
+    .fak-gedung-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      background: rgba(255,255,255,0.04); border-radius: var(--radius-sm);
+      cursor: pointer; border: 1px solid transparent;
+      transition: background .15s, border-color .15s;
+    }
+    .fak-gedung-item:hover { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.12); }
+    .fak-gedung-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .fak-gedung-name { font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,0.8); flex: 1; }
+    .fak-gedung-floor { font-size: 10px; color: rgba(255,255,255,0.3); flex-shrink: 0; }
+    .fak-show-all-btn {
+      width: 100%; margin-top: 8px; padding: 7px;
+      background: rgba(212,146,42,0.12); border: 1px solid rgba(212,146,42,0.25);
+      border-radius: var(--radius-sm); cursor: pointer;
+      font-size: 11px; font-weight: 700; color: var(--gold2);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      transition: background .15s;
+    }
+    .fak-show-all-btn:hover { background: rgba(212,146,42,0.2); }
+
+    /* ═══ PANEL GEDUNG ═══ */
+    #panel-gedung { flex-direction: column; }
+    .gedung-filter-bar {
+      padding: 12px 14px 10px; flex-shrink: 0;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .filter-label { font-family: 'DM Mono', monospace; font-size: 8.5px; color: rgba(255,255,255,0.25); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+    .select-wrap { position: relative; }
+    .select-wrap::after { content: '▾'; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--gold); font-size: 10px; pointer-events: none; }
+    #filter-fak {
+      width: 100%; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: var(--radius-sm); padding: 8px 28px 8px 11px;
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px;
+      color: rgba(255,255,255,0.8); outline: none; cursor: pointer; appearance: none;
+      transition: border-color .18s, background .18s;
+    }
+    #filter-fak:focus { border-color: var(--gold); background: rgba(255,255,255,0.1); }
+    #filter-fak option { background: var(--ink2); color: var(--white); }
+    .filter-meta { margin-top: 7px; display: flex; align-items: center; justify-content: space-between; }
+    .filter-count { font-size: 11px; color: rgba(255,255,255,0.3); }
+    .filter-count b { color: var(--gold2); font-weight: 700; }
+    .filter-clear {
+      font-size: 10.5px; color: rgba(255,255,255,0.3); cursor: pointer;
+      background: none; border: none; font-family: 'Plus Jakarta Sans', sans-serif;
+      padding: 2px 6px; border-radius: 4px;
+      transition: color .15s, background .15s;
+    }
+    .filter-clear:hover { color: var(--gold2); background: rgba(212,146,42,0.1); }
+    .filter-clear.hidden { visibility: hidden; }
+    #blist { padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+    .bcard {
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: var(--radius); padding: 10px 12px;
+      cursor: pointer; display: flex; gap: 11px; align-items: center;
+      transition: background .18s, border-color .18s, transform .15s;
+      position: relative; overflow: hidden;
+    }
+    .bcard::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      border-radius: 4px 0 0 4px; opacity: 0; transition: opacity .2s;
+    }
+    .bcard:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.13); transform: translateX(2px); }
+    .bcard:hover::before { opacity: 0.6; }
+    .bcard.active { background: rgba(212,146,42,0.11); border-color: rgba(212,146,42,0.35); }
+    .bcard.active::before { opacity: 1; }
+    .bc-icon { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+    .bc-body { flex: 1; min-width: 0; }
+    .bc-name { font-size: 12.5px; font-weight: 700; color: var(--white); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bc-fak { font-size: 10px; color: rgba(255,255,255,0.35); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bc-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+    .bc-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(255,255,255,0.05); border-radius: 100px; padding: 2px 8px;
+      font-size: 10px; color: rgba(255,255,255,0.45); font-weight: 500;
+    }
+    .bc-pill-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+    .no-result { padding: 30px 18px; text-align: center; color: rgba(255,255,255,0.3); font-size: 12.5px; }
+    .nr-ico { font-size: 30px; margin-bottom: 8px; }
+
+    /* ═══ LEGENDA FAKULTAS ═══ */
+
+
+    /* ═══ MAP ═══ */
+    #map-wrap { flex: 1; position: relative; overflow: hidden; }
+    #map { width: 100%; height: 100%; }
+    #foot { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 500; pointer-events: none; }
+    .foot-pill {
+      background: var(--ink); color: rgba(255,255,255,0.65);
+      padding: 6px 16px; border-radius: 100px; font-size: 11px; font-weight: 500;
+      border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 4px 16px rgba(0,0,0,0.25); white-space: nowrap;
+    }
+
+    /* ═══ POPUP ═══ */
+    .leaflet-popup-content-wrapper { padding: 0 !important; border-radius: var(--radius-lg) !important; overflow: hidden; border: none !important; box-shadow: 0 24px 64px rgba(10,15,30,.28) !important; }
+    .leaflet-popup-content { margin: 0 !important; width: 320px !important; }
+    .leaflet-popup-tip-container { display: none; }
+    .leaflet-popup-close-button { color: white !important; font-size: 16px !important; padding: 8px 11px !important; z-index: 10; }
+    .pu-header { height: 150px; position: relative; overflow: hidden; }
+    .pu-header img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+    .pu-header:hover img { transform: scale(1.04); }
+    .pu-header-placeholder { width: 100%; height: 100%; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 8px; color: rgba(255,255,255,0.5); font-size: 12px; }
+    .pu-ph-ico { font-size: 36px; }
+    .pu-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,15,30,.88) 0%, transparent 55%); }
+    .pu-header-id { position: absolute; top: 10px; left: 12px; font-family: 'DM Mono', monospace; font-size: 9.5px; color: rgba(255,255,255,0.5); background: rgba(0,0,0,0.35); border-radius: 5px; padding: 2px 7px; backdrop-filter: blur(6px); }
+    .pu-header-bottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 10px 13px; }
+    .pu-fak-tag { display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; border-radius: 100px; padding: 2px 8px; margin-bottom: 4px; }
+    .pu-title { font-family: 'Fraunces', serif; font-weight: 700; font-size: 15px; color: #fff; line-height: 1.2; }
+    .pu-body { padding: 13px; background: #fff; }
+    .pu-stats { display: flex; gap: 6px; margin-bottom: 11px; background: var(--bg); border-radius: 9px; padding: 9px 10px; }
+    .pu-stat { flex: 1; text-align: center; }
+    .pu-stat-n { font-family: 'Fraunces', serif; font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1; }
+    .pu-stat-l { font-size: 9px; color: var(--slate); margin-top: 2px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+    .pu-section-label { font-size: 9.5px; font-weight: 700; color: var(--slate); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+    .pu-prodi-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background .12s; border-radius: 5px; }
+    .pu-prodi-row:last-child { border-bottom: none; }
+    .pu-prodi-row:hover { background: var(--bg); }
+    .pu-prodi-row-name { font-size: 11.5px; font-weight: 600; color: var(--ink); }
+    .pu-jenjang-wrap { display: flex; gap: 3px; }
+    .pu-jenjang-badge { font-size: 8.5px; font-weight: 700; padding: 2px 6px; border-radius: 100px; letter-spacing: 0.3px; }
+    .j-s1 { background: #DBEAFE; color: #1D4ED8; }
+    .j-s2 { background: #EDE9FE; color: #6D28D9; }
+    .j-s3 { background: #D1FAE5; color: #047857; }
+    .j-d4 { background: #FEF3C7; color: #B45309; }
+    .j-profesi { background: #FCE7F3; color: #9D174D; }
+    .pu-desc { font-size: 11.5px; color: #4A5568; line-height: 1.65; margin-bottom: 10px; }
+    .pu-website { display: flex; align-items: center; gap: 7px; background: var(--bg); border-radius: 7px; padding: 7px 10px; margin-bottom: 9px; text-decoration: none; border: 1px solid var(--border); transition: background .15s, border-color .15s; }
+    .pu-website:hover { background: #E8EFFE; border-color: #93C5FD; }
+    .pu-website-ico { font-size: 12px; }
+    .pu-website-text { font-size: 11px; font-weight: 600; color: #2563EB; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pu-website-arr { color: #93C5FD; font-size: 11px; }
+    .pu-alamat { display:flex; align-items:flex-start; gap:6px; background:var(--bg); border-radius:7px; padding:7px 10px; border:1px solid var(--border); }
+    .pu-alamat-text { font-size:10.5px; color:#4A5568; line-height:1.5; flex:1; }
+    .pu-coord { display: flex; align-items: center; gap: 5px; background: var(--ink); border-radius: 7px; padding: 7px 9px; margin-bottom: 9px; }
+    .pu-coord-ico { font-size: 12px; }
+    .pu-coord-val { font-family: 'DM Mono', monospace; font-size: 10.5px; color: var(--gold2); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pu-coord-copy { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.08); border: none; cursor: pointer; border-radius: 5px; padding: 3px 7px; transition: background .15s; }
+    .pu-coord-copy:hover { background: rgba(255,255,255,0.15); color: var(--gold2); }
+    .pu-actions { display: flex; gap: 7px; }
+    .pu-btn { flex: 1; height: 36px; border-radius: var(--radius-sm); font-size: 11.5px; font-weight: 700; cursor: pointer; border: none; transition: opacity .15s, transform .1s; display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .pu-btn:hover { opacity: .85; transform: translateY(-1px); }
+    .pu-btn-primary { background: var(--ink); color: #fff; }
+    .pu-btn-outline { background: var(--bg); color: var(--ink); border: 1.5px solid var(--border); }
+
+    /* ═══ SPLASH ═══ */
+    #splash { position: fixed; inset: 0; z-index: 9999; background: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity .55s ease; }
+    #splash.out { opacity: 0; pointer-events: none; }
+    .sp-logo { height: 74px; animation: sp-float 2s ease-in-out infinite alternate; margin-bottom: 24px; }
+    @keyframes sp-float { from { transform: translateY(-5px); opacity: .85; } to { transform: translateY(5px); opacity: 1; } }
+    .sp-title { font-family: 'Fraunces', serif; font-style: italic; font-size: 34px; font-weight: 700; color: var(--gold2); letter-spacing: -0.5px; margin-bottom: 5px; }
+    .sp-sub { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 4px; color: rgba(255,255,255,0.3); text-transform: uppercase; margin-bottom: 36px; }
+    .sp-track { width: 180px; height: 2px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
+    .sp-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold2)); border-radius: 2px; animation: sp-load 1.8s ease-in-out forwards; }
+    @keyframes sp-load { from { width: 0; } to { width: 100%; } }
+
+    /* ═══ TOAST ═══ */
+    .toast { position: fixed; bottom: 65px; left: 50%; transform: translateX(-50%); background: var(--ink); color: rgba(255,255,255,.9); padding: 9px 20px; border-radius: 100px; font-size: 12.5px; font-weight: 600; font-family: 'Plus Jakarta Sans', sans-serif; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 8px 28px rgba(0,0,0,.35); z-index: 99999; animation: tIn .22s ease, tOut .3s ease 1.8s forwards; }
+    @keyframes tIn  { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+    @keyframes tOut { to { opacity: 0; } }
+
+
+    /* ═══ FLOATING LEGEND ═══ */
+    #legend-panel {
+      position: absolute;
+      bottom: 48px; right: 12px;
+      z-index: 700;
+      background: rgba(26, 48, 104, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      min-width: 210px;
+      max-width: 240px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+    #legend-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 12px 7px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    #legend-title-txt {
+      font-family: 'DM Mono', monospace;
+      font-size: 9px; letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.55);
+    }
+    #legend-toggle-btn {
+      background: none; border: none;
+      color: rgba(255,255,255,0.4);
+      cursor: pointer; font-size: 16px; line-height: 1;
+      padding: 0 2px;
+      transition: color .15s;
+    }
+    #legend-toggle-btn:hover { color: var(--gold2); }
+    #legend-body { padding: 8px 10px 10px; }
+    #legend-body.collapsed { display: none; }
+    .legend-grid { display: flex; flex-direction: column; gap: 2px; }
+    .legend-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 6px; border-radius: 6px;
+      transition: background .15s; cursor: pointer;
+    }
+    .legend-item:hover { background: rgba(255,255,255,0.1); }
+    .legend-dot {
+      width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.25);
+    }
+    .legend-text {
+      font-size: 10.5px; font-weight: 600;
+      color: rgba(255,255,255,0.85);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    @media (max-width: 640px) {
+      :root { --sidebar-w: 100vw; }
+      #sidebar { position: absolute; z-index: 900; height: 100%; }
+      .count-pill { display: none; }
+      #foot { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <img class="sp-logo" src="https://www.its.ac.id/wp-content/uploads/2021/09/Logo-ITS-White.png" alt="ITS" onerror="this.style.display='none'" />
+  <div class="sp-title">ITS GeoMap</div>
+  <div class="sp-sub">Peta Interaktif Kampus</div>
+  <div class="sp-track"><div class="sp-fill"></div></div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="logo-wrap">
+    <img src="https://www.its.ac.id/wp-content/uploads/2021/09/Logo-ITS-White.png" alt="Logo ITS" onerror="this.style.display='none'" />
+  </div>
+  <div class="pipe"></div>
+  <div class="brand">
+    <div class="brand-title">ITS GeoMap</div>
+    <div class="brand-sub">Peta Interaktif Kampus</div>
+  </div>
+  <div class="pipe"></div>
+  <div id="search-wrap">
+    <svg class="search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="text" id="search-input" placeholder="Cari gedung, fakultas, prodi…" autocomplete="off" />
+    <div id="search-results"></div>
+  </div>
+  <div class="count-pill">
+    <div class="cp-num" id="stat-count">—</div>
+    <div class="cp-label">Gedung<br>Terpetakan</div>
+  </div>
+  <button id="tog-btn" title="Toggle Sidebar">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sb-header">
+      <div class="sb-eyebrow">Institut Teknologi Sepuluh Nopember</div>
+      <div class="sb-headline">Jejak ITS<br><span>Jaringan Eksplorasi Jalan dan Akademik Kampus</span></div>
+    </div>
+
+    <!-- STATS BAR -->
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-box-n" id="stat-total-gedung">—</div>
+        <div class="stat-box-l">Gedung</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-n" id="stat-total-prodi">—</div>
+        <div class="stat-box-l">Prodi</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-n" id="stat-total-fak">—</div>
+        <div class="stat-box-l">Fakultas</div>
+      </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tab-fak-btn" onclick="switchTab('fak')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Fakultas
+      </button>
+      <button class="tab-btn" id="tab-gedung-btn" onclick="switchTab('gedung')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/></svg>
+        Gedung
+      </button>
+    </div>
+
+    <!-- PANEL FAKULTAS (accordion) -->
+    <div class="tab-panel active" id="panel-fak"></div>
+
+    <!-- PANEL GEDUNG (dropdown + list) -->
+    <div class="tab-panel" id="panel-gedung">
+      <div class="gedung-filter-bar">
+        <div class="filter-label">Filter berdasarkan Fakultas</div>
+        <div class="select-wrap">
+          <select id="filter-fak">
+            <option value="">Semua Fakultas & Unit</option>
+          </select>
+        </div>
+        <div class="filter-meta">
+          <span class="filter-count">Menampilkan <b id="count-shown">0</b> gedung</span>
+          <button class="filter-clear hidden" id="filter-clear-btn" onclick="clearFilter()">✕ Reset</button>
+        </div>
+      </div>
+      <div id="blist"></div>
+    </div>
+
+
+  </div>
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <div id="map"></div>
+
+    <!-- FLOATING LEGEND -->
+    <div id="legend-panel">
+      <div id="legend-header">
+        <span id="legend-title-txt">Legenda Fakultas</span>
+        <button id="legend-toggle-btn" title="Sembunyikan/tampilkan legenda">−</button>
+      </div>
+      <div id="legend-body">
+        <div id="legend-grid"></div>
+      </div>
+    </div>
+    <div id="foot">
+      <div class="foot-pill">🎓 ITS Sukolilo, Surabaya · Klik gedung untuk detail</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ══ FAKULTAS CONFIG ══ */
+/* Warna berdasarkan panduan brand ITS */
+const FAK = {
+  'Kantor Pusat': {
+    fill:'#243E80', stroke:'#1a2d5e', icon:'🏛️', acro:'Pusat',
+    grad:'linear-gradient(135deg,#1a2d5e,#243E80)',
+    tag:'#BBDEFB', tagTxt:'#1a2d5e',
+    fullName: 'Kantor Pusat ITS',
+    prodi: ['Administrasi Universitas']
+  },
+  'FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)': {
+    fill:'#231F20', stroke:'#111111', icon:'🏗️', acro:'FT-SPK',
+    grad:'linear-gradient(135deg,#111111,#231F20)',
+    tag:'#E0E0E0', tagTxt:'#111111',
+    fullName: 'Fakultas Teknik Sipil, Perencanaan, dan Kebumian',
+    prodi: ['Teknik Sipil','Arsitektur','Teknik Lingkungan','Perencanaan Wilayah dan Kota','Teknik Geomatika','Teknik Geofisika','Teknik Pertambangan']
+  },
+  'FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)': {
+    fill:'#26AEE4', stroke:'#0d8fbf', icon:'💡', acro:'FT-EIC',
+    grad:'linear-gradient(135deg,#0d8fbf,#26AEE4)',
+    tag:'#E1F5FE', tagTxt:'#0d6e96',
+    fullName: 'Fakultas Teknologi Elektro dan Informatika Cerdas',
+    prodi: ['Teknik Elektro','Teknik Biomedik','Teknik Komputer','Teknik Informatika','Sistem Informasi','Teknologi Informasi']
+  },
+  'FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)': {
+    fill:'#B31E23', stroke:'#8a1519', icon:'⚙️', acro:'FT-IRS',
+    grad:'linear-gradient(135deg,#8a1519,#B31E23)',
+    tag:'#FFCDD2', tagTxt:'#8a1519',
+    fullName: 'Fakultas Teknologi Industri dan Rekayasa Sistem',
+    prodi: ['Teknik Mesin','Teknik Kimia','Teknik Fisika','Teknik Sistem dan Industri','Teknik Material dan Metalurgi','Teknik Pangan','Rekayasa Keselamatan Proses']
+  },
+  'FAKULTAS DESAIN KREATIF DAN BISNIS DIGITAL (F-DKBD)': {
+    fill:'#F47D52', stroke:'#d05e33', icon:'🎨', acro:'F-DKBD',
+    grad:'linear-gradient(135deg,#d05e33,#F47D52)',
+    tag:'#FBE9E7', tagTxt:'#bf4422',
+    fullName: 'Fakultas Desain Kreatif dan Bisnis Digital',
+    prodi: ['Desain Produk Industri','Desain Interior','Desain Komunikasi Visual','Manajemen Bisnis','Studi Pembangunan']
+  },
+  'FAKULTAS TEKNOLOGI KELAUTAN (FTK)': {
+    fill:'#007BC0', stroke:'#005a8e', icon:'⚓', acro:'FTK',
+    grad:'linear-gradient(135deg,#005a8e,#007BC0)',
+    tag:'#E3F2FD', tagTxt:'#005a8e',
+    fullName: 'Fakultas Teknologi Kelautan',
+    prodi: ['Teknik Perkapalan','Teknik Sistem Perkapalan','Teknik Kelautan','Teknik Transportasi Laut']
+  },
+  'FAKULTAS SAINS DAN ANALITIK DATA (FSAD)': {
+    fill:'#0F8140', stroke:'#0a5e2e', icon:'🔬', acro:'FSAD',
+    grad:'linear-gradient(135deg,#0a5e2e,#0F8140)',
+    tag:'#C8E6C9', tagTxt:'#0a5e2e',
+    fullName: 'Fakultas Sains dan Analitik Data',
+    prodi: ['Fisika','Matematika','Statistika','Kimia','Biologi','Aktuaria']
+  },
+  'FAKULTAS VOKASI (FV)': {
+    fill:'#FFD700', stroke:'#c9ab00', icon:'🛠️', acro:'FV',
+    grad:'linear-gradient(135deg,#c9ab00,#FFD700)',
+    tag:'#FFF9C4', tagTxt:'#7a6600',
+    fullName: 'Fakultas Vokasi',
+    prodi: ['Teknik Infrastruktur Sipil','Teknik Mesin Industri','Teknik Elektro Otomasi','Teknik Kimia Industri','Teknik Instrumentasi','Statistika Bisnis']
+  },
+  'FAKULTAS KEDOKTERAN DAN KESEHATAN': {
+    fill:'#4B0082', stroke:'#330057', icon:'🏥', acro:'FKK',
+    grad:'linear-gradient(135deg,#330057,#4B0082)',
+    tag:'#EDE7F6', tagTxt:'#330057',
+    fullName: 'Fakultas Kedokteran dan Kesehatan',
+    prodi: ['Teknologi Kedokteran','Kedokteran','Pendidikan Profesi Dokter']
+  },
+  'SEKOLAH INTERDISIPLIN MANAJEMEN DAN TEKNOLOGI': {
+    fill:'#4B0082', stroke:'#330057', icon:'📊', acro:'SIMT',
+    grad:'linear-gradient(135deg,#330057,#4B0082)',
+    tag:'#EDE7F6', tagTxt:'#330057',
+    fullName: 'Sekolah Interdisiplin Manajemen dan Teknologi',
+    prodi: ['Manajemen Teknologi']
+  }
+};
+
+function cfg(f) {
+  return FAK[f] || {
+    fill:'#6B7280', stroke:'#4B5563', icon:'🏢', acro:'—',
+    grad:'linear-gradient(135deg,#4B5563,#6B7280)',
+    tag:'#F3F4F6', tagTxt:'#374151',
+    fullName: f || 'Unit Lainnya', prodi: []
+  };
+}
+
+/* ══ STATE ══ */
+let features = [], layers = {}, filterVal = '', sideOpen = true;
+
+/* ══ TAB ══ */
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  document.getElementById('tab-' + tab + '-btn').classList.add('active');
+}
+
+/* ══ SPLASH ══ */
+setTimeout(() => {
+  const s = document.getElementById('splash');
+  s.classList.add('out');
+  setTimeout(() => s.remove(), 600);
+}, 2000);
+
+/* ══ MAP ══ */
+const map = L.map('map', { center: [-7.2830, 112.7950], zoom: 16, zoomControl: false });
+const osmTile = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>', maxZoom: 22 });
+const satTile = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri', maxZoom: 22 });
+const refTile = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22 });
+const terrainTile = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { attribution: '© OpenTopoMap', maxZoom: 17 });
+const hybrid = L.layerGroup([satTile, refTile]);
+osmTile.addTo(map);
+L.control.layers({ '🗺️ Peta Jalan': osmTile, '🛰️ Satelit': hybrid, '⛰️ Terrain': terrainTile }, {}, { position: 'topright' }).addTo(map);
+L.control.zoom({ position: 'topright' }).addTo(map);
+L.control.fullscreen({ position: 'topright', forceSeparateButton: true }).addTo(map);
+
+/* ══ LOAD ══ */
+const GEOJSON_DATA = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"id": "G000", "nama_gedung": "Departemen Biologi", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "BIOLOGI, PASCASARJANA STATISTIKA", "lainnya": "STATISTICS SERVICE CENTER ITS (SSC ITS)", "alamat": "Jl. Teknik Mesin No.173, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60115", "koordinat": "-7.285914, 112.794068", "foto": "", "lantai": "4", "tahun_berdiri": "1965", "keterangan": "STATISTICS SERVICE CENTER ITS (SSC ITS)"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79390880929346, -7.285939631336931], [112.793811561364, -7.285959821206066], [112.79377989924744, -7.28582073542253], [112.79424126151734, -7.285715299396554], [112.79431137048972, -7.286045067310092], [112.79393142509099, -7.286112366854467], [112.79390880929346, -7.285939631336931]]]}}, {"type": "Feature", "properties": {"id": "G001", "nama_gedung": "Laboratorium Hidrodinamika", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI KELAUTAN (FTK)", "prodi": "TEKNIK KELAUTAN", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.285879, 112.794537", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79430657594061, -7.285854474945568], [112.79446289633324, -7.285822889009174], [112.79446000151117, -7.2857726386512045], [112.79437026202649, -7.2857841244478125], [112.79435289309399, -7.285705159590223], [112.79453671429644, -7.2856836237175555], [112.7945455020242, -7.285800366051322], [112.794623558959, -7.285782688723255], [112.79462790119214, -7.285865960740088], [112.79484790767064, -7.28584729632387], [112.79487830330255, -7.2859363112250195], [112.7943297345173, -7.286026761832267], [112.79430657594061, -7.285854474945568]]]}}, {"type": "Feature", "properties": {"id": "G002", "nama_gedung": "Kantin Biologi", "kategori": "Fasilitas Umum", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.285691, 112.794291", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79422117868906, -7.285633373343955], [112.7943239448731, -7.285613273192956], [112.79435289309404, -7.285705159590223], [112.79436157756025, -7.285744642020753], [112.79425291072728, -7.285770093194027], [112.79424126151736, -7.285715299396554], [112.79422117868906, -7.285633373343955]]]}}, {"type": "Feature", "properties": {"id": "G003", "nama_gedung": "Laboratorium Analisis Aljabar Dan Pembelajaran Matematika", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "MATEMATIKA", "lainnya": "", "alamat": "Departemen Matematika ITS, Blk. U Lantai 2 Gedung, Keputih, Sukolilo, Surabaya, East Java 60117", "koordinat": "-7.285442, 112.794110", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7938364387413, -7.28536085470192], [112.79438600262164, -7.285345151449466], [112.79438374104187, -7.285524617158954], [112.79383191558179, -7.28553807708429], [112.7938364387413, -7.28536085470192]]]}}, {"type": "Feature", "properties": {"id": "G004", "nama_gedung": "Departemen Statistika", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "STATISTIKA", "lainnya": "", "alamat": "Jl. Teknik Mesin No.175, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.285447, 112.794438", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79438600262164, -7.285345151449466], [112.79449908160935, -7.285347394771272], [112.79448551213082, -7.285549293688415], [112.79439052578113, -7.285556023650729], [112.79438374104187, -7.28552461715894], [112.79438600262164, -7.285345151449466]]]}}, {"type": "Feature", "properties": {"id": "G005", "nama_gedung": "Departemen Statistika", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "STATISTIKA", "lainnya": "", "alamat": "Jl. Teknik Mesin No.175, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.285276, 112.794665", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79449908160933, -7.285347394771253], [112.79462799165532, -7.285340664805809], [112.79462120691608, -7.284975003196688], [112.79475916328109, -7.284975003196672], [112.79476594802033, -7.285495453986071], [112.79448916468219, -7.285494947749904], [112.79449908160933, -7.285347394771253]]]}}, {"type": "Feature", "properties": {"id": "G006", "nama_gedung": "Departemen Matematika", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "MATEMATIKA", "lainnya": "", "alamat": "Kampus ITS, Gedung F, Lantai 2, Sukolilo, Keputih, Surabaya, East Java 60111", "koordinat": "-7.284802, 112.794991", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7948134411952, -7.284889756889099], [112.79493782808173, -7.284883026916731], [112.7949581822995, -7.284501661652231], [112.7950938770848, -7.284506148304296], [112.79508483076575, -7.285024356314715], [112.7948134411952, -7.28501986966785], [112.7948134411952, -7.284889756889099]]]}}, {"type": "Feature", "properties": {"id": "G007", "nama_gedung": "Gedung Tower 2 Its", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "TEKNOLOGI INFORMASI, TEKNIK BIOMEDIK", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.285316, 112.795288", "foto": "", "lantai": "10", "tahun_berdiri": "2012", "keterangan": "Gedung Tower 2 ITS adalah salah satu gedung bertingkat di kawasan FT-EIC, menampung program studi Teknologi Informasi dan Teknik Biomedik beserta laboratorium pendukungnya."}, "geometry": {"type": "Polygon", "coordinates": [[[112.79509387708472, -7.285107359273698], [112.79551000775952, -7.285100629304631], [112.7955077461798, -7.28543937095591], [112.79536978981479, -7.28544610091991], [112.7953630050755, -7.285564996933686], [112.7950893539252, -7.285556023650725], [112.79509387708472, -7.285107359273698]]]}}, {"type": "Feature", "properties": {"id": "G009", "nama_gedung": "Departemen Teknik Elektro", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "TEKNIK ELEKTRO", "lainnya": "Lab. Sistem dan Sibertika", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.285300, 112.796072", "foto": "", "lantai": "5", "tahun_berdiri": "1968", "keterangan": "Lab. Sistem dan Sibertika"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7957994899681, -7.28518587557212], [112.79634905384843, -7.285212795442695], [112.79634679226868, -7.2854124510989475], [112.79584472156318, -7.285390017883583], [112.79579502898129, -7.285386823070336], [112.7957994899681, -7.28518587557212]]]}}, {"type": "Feature", "properties": {"id": "G010", "nama_gedung": "Gedung B Elektro Its", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "TEKNIK ELEKTRO", "lainnya": "Laboratorium Instrumentasi Pengukuran dan Identifikasi Sistem Tenaga (LIPIST), Laboratorium Konversi Energi Listrik (Electric Energy Conversion Laboratory), Laboratorium Jaringan Telekomunikasi", "alamat": "Kampus ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.284936, 112.796085", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Laboratorium Instrumentasi Pengukuran dan Identifikasi Sistem Tenaga (LIPIST), Laboratorium Konversi Energi Listrik (Electric Energy Conversion Laboratory), Laboratorium Jaringan Telekomunikasi"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7957949668086, -7.28486059367489], [112.79636940806621, -7.284858350350636], [112.79635583858769, -7.28502211299129], [112.79579270522882, -7.285001923079937], [112.7957949668086, -7.28486059367489]]]}}, {"type": "Feature", "properties": {"id": "G011", "nama_gedung": "Departemen Teknik Komputer", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "TEKNIK KOMPUTER", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.284913, 112.796490", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79635583858766, -7.28502211299129], [112.79636940806618, -7.284858350350636], [112.79637619280547, -7.284811240538826], [112.79663401289748, -7.284824700485546], [112.79661592025944, -7.284992949785686], [112.79635583858766, -7.28502211299129]]]}}, {"type": "Feature", "properties": {"id": "G013", "nama_gedung": "Parkir Motor Departemen Teknik Elektro Its", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.285267, 112.796713", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79648248705392, -7.285181388926832], [112.79694611090358, -7.285185875572114], [112.79694384932382, -7.285354124736661], [112.79647570231468, -7.285347394771281], [112.79648248705392, -7.285181388926832]]]}}, {"type": "Feature", "properties": {"id": "G014", "nama_gedung": "Parkir Motor Teknik Material", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Jl. Teknik Perkapalan No.2, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.285382, 112.797287", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79708180568886, -7.285331691518354], [112.79748662846491, -7.285340664805815], [112.79748662846492, -7.285437127634564], [112.79707728252936, -7.285416937741902], [112.79708180568886, -7.285331691518354]]]}}, {"type": "Feature", "properties": {"id": "G015", "nama_gedung": "Departemen Teknik Material Dan Metalurgi", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "TEKNIK MATERIAL DAN METALURGI", "lainnya": "Lab. Inovasi Material, Laboratorium Pengolahan Mineral, Pascasarjana Teknik Material & Metalurgi", "alamat": "Jl. Teknik Industri, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.285069, 112.797647", "foto": "", "lantai": "4", "tahun_berdiri": "1980", "keterangan": "Lab. Inovasi Material, Laboratorium Pengolahan Mineral, Pascasarjana Teknik Material & Metalurgi"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79732379472262, -7.284777590670184], [112.79749341320415, -7.284782077319483], [112.7974911516244, -7.285073709427324], [112.79758613797412, -7.285058006164818], [112.79758839955386, -7.284833673783153], [112.79790502071948, -7.2848336737831305], [112.79789823598023, -7.2849907064620965], [112.79806333130229, -7.28499967975639], [112.79807237762132, -7.28524868860093], [112.79798191443112, -7.285248688600944], [112.79798191443112, -7.285293555044684], [112.79789597440045, -7.2852890684005045], [112.79788014334216, -7.285226255377362], [112.79760423061214, -7.285224012054937], [112.79758839955386, -7.285293555044705], [112.79746401266736, -7.285295798366769], [112.79740295001396, -7.2853092582989465], [112.79734641052015, -7.285304771654932], [112.79734390469388, -7.28524636012768], [112.79720393099561, -7.28524420195632], [112.79721297731463, -7.285116332565646], [112.79734641052015, -7.285123062534474], [112.79732379472262, -7.284777590670184]]]}}, {"type": "Feature", "properties": {"id": "G016", "nama_gedung": "Parkir Motor", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.284530, 112.797134", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79711310595266, -7.284447233175239], [112.79715849676298, -7.284451827507477], [112.79715479139071, -7.284614466839287], [112.79710847423733, -7.284607115910317], [112.79711310595266, -7.284447233175239]]]}}, {"type": "Feature", "properties": {"id": "G017", "nama_gedung": "Parkir Motor", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.284531, 112.797203", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79718072899661, -7.284447233175226], [112.79722982517917, -7.284446314308771], [112.79722519346383, -7.284615385705406], [112.7971751709382, -7.284612629107054], [112.79718072899661, -7.284447233175226]]]}}, {"type": "Feature", "properties": {"id": "G018", "nama_gedung": "Lapangan Bola Basket", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Institut Teknologi Sepuluh Nopember, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.285782, 112.793227", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7930675016249, -7.2855886920081785], [112.79333253050235, -7.285550134933714], [112.79339613743294, -7.285970757384765], [112.79310990624526, -7.286009314423064], [112.7930675016249, -7.2855886920081785]]]}}, {"type": "Feature", "properties": {"id": "G019", "nama_gedung": "Gedung Ika Its", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Jl. Teknik Mesin No.173, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60115", "koordinat": "-7.284847, 112.793163", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79306043418813, -7.284740435604004], [112.7932335863881, -7.284715899237853], [112.79327599100849, -7.284943736871944], [112.79308163649833, -7.284978788805374], [112.79306043418813, -7.284740435604004]]]}}, {"type": "Feature", "properties": {"id": "G020", "nama_gedung": "Bank", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "BANK BSI, BANK BRI, BANK MANDIRI", "alamat": "Komplek Perbankan, Jl. Teknik Mesin, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.284445, 112.793000", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "BANK BSI, BANK BRI, BANK MANDIRI"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7928978831433, -7.284260223622189], [112.79307103534326, -7.284235687229745], [112.79310990624526, -7.284628269347745], [112.79291908545349, -7.28464229013128], [112.7928978831433, -7.284260223622189]]]}}, {"type": "Feature", "properties": {"id": "G021", "nama_gedung": "Stadion Its", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Jl. Teknik Mesin No.173, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.285404, 112.791819", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79173259663624, -7.285248279817772], [112.79191529207456, -7.285245727415464], [112.79190499937378, -7.285564777586802], [112.79171973076032, -7.285557120385353], [112.79173259663624, -7.285248279817772]]]}}, {"type": "Feature", "properties": {"id": "G022", "nama_gedung": "Gor Futsal Pertamina Its", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Campus ITS, Bund. ITS No.60111, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.283769, 112.791935", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79160023893755, -7.283489671207555], [112.79227971801043, -7.283501635639937], [112.79227971801043, -7.284008129651811], [112.79209075045763, -7.284016105930904], [112.79208270928515, -7.284087892436167], [112.79182941235266, -7.284071939880455], [112.79183343293893, -7.284024082209844], [112.79158415659262, -7.284012117791357], [112.79160023893755, -7.283489671207555]]]}}, {"type": "Feature", "properties": {"id": "G023", "nama_gedung": "Gedung Scc Its", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Jalan Raya ITS Campus ITS Sukolilo Surabaya Jawa Timur 60111, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.283421, 112.793589", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79336125570637, -7.283409908316721], [112.79362259381134, -7.283198536587477], [112.79381156136411, -7.283429849040769], [112.7935663056041, -7.283645208803786], [112.79336125570637, -7.283409908316721]]]}}, {"type": "Feature", "properties": {"id": "G024", "nama_gedung": "Gedung Pmsc Its", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Institut Teknologi Sepuluh Nopember, Gedung M-Web, Jl. Taman Teknologi Kampus, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.283321, 112.793920", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79373114963956, -7.283262346931316], [112.79387991133005, -7.283134726234513], [112.79410506415893, -7.283381991301605], [112.79396836422711, -7.283509611928006], [112.79373114963956, -7.283262346931316]]]}}, {"type": "Feature", "properties": {"id": "G025", "nama_gedung": "Gedung Kantin Pusat", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "ITS Career & Student Entrepreneurship Center, ITS Merchandise Center, KANTOR POS ITS, SHCC ITS, KANTOR IKOMA ITS", "alamat": "Jl. Teknik Mesin No.173, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60115", "koordinat": "-7.283864, 112.794110", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "ITS Career & Student Entrepreneurship Center, ITS Merchandise Center, KANTOR POS ITS, SHCC ITS, KANTOR IKOMA ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79402867302055, -7.283549493366331], [112.79414929060748, -7.283433837185448], [112.79439052578125, -7.283673125802535], [112.7941653729524, -7.283920390572636], [112.79430207288422, -7.2840400347672745], [112.79405681712417, -7.284259382374495], [112.79385578781266, -7.284016105930888], [112.79390332722424, -7.283939712314606], [112.79384898176428, -7.283887438960555], [112.79405812944354, -7.283696314457992], [112.79410424074288, -7.2837502213772245], [112.79416846719559, -7.283696314457992], [112.79402867302055, -7.283549493366331]]]}}, {"type": "Feature", "properties": {"id": "G026", "nama_gedung": "Bank Bni", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Kampus Institut Teknologi Sepuluh Nopember, Jl. Keputih, Keputih, Surabaya, Jawa Timur 60111", "koordinat": "-7.283848, 112.793625", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79363983408508, -7.283728985318909], [112.79375346550134, -7.283830264972604], [112.79364971507782, -7.283934811687927], [112.79362171893176, -7.283911942096037], [112.79357231396817, -7.2839544141943335], [112.79349820652277, -7.283882538333319], [112.79363983408508, -7.283728985318909]]]}}, {"type": "Feature", "properties": {"id": "G028", "nama_gedung": "Menara Sains Its", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "AKTUARIA", "lainnya": "", "alamat": "Jl. Teknik Mesin, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.285004, 112.794135", "foto": "", "lantai": "8", "tahun_berdiri": "2010", "keterangan": "Menara Sains ITS adalah gedung tinggi yang menjadi landmark kawasan FSAD, ditempati oleh program studi Aktuaria dan berbagai laboratorium sains terapan."}, "geometry": {"type": "Polygon", "coordinates": [[[112.79381944171318, -7.28489604816686], [112.79411793003489, -7.28488328614532], [112.79412307638528, -7.284643360072874], [112.7943598085025, -7.284648464884236], [112.79434698068653, -7.284882155760585], [112.79440097930548, -7.284880733740977], [112.79437524755362, -7.285266146633265], [112.7938117221876, -7.285235517806254], [112.79381944171318, -7.28489604816686]]]}}, {"type": "Feature", "properties": {"id": "G029", "nama_gedung": "Parkiran Motor Statistika", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.285317, 112.793653", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79355183149367, -7.285230413001561], [112.7937293805816, -7.285209993782161], [112.79374739280792, -7.285409081131583], [112.79358013642076, -7.2854218431381526], [112.79355183149367, -7.285230413001561]]]}}, {"type": "Feature", "properties": {"id": "G030", "nama_gedung": "Departemen Fisika", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "FISIKA", "lainnya": "Electronics Instrumentation Laboratory", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.284430, 112.794603", "foto": "", "lantai": "3", "tahun_berdiri": "1975", "keterangan": "Electronics Instrumentation Laboratory"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79429547912281, -7.284331966468149], [112.79491304116776, -7.2843217568381045], [112.79489760211662, -7.284490215704145], [112.79486672401438, -7.284492768110703], [112.79486157766401, -7.284548921051647], [112.79428775959727, -7.284520844582053], [112.79429547912281, -7.284331966468149]]]}}, {"type": "Feature", "properties": {"id": "G031", "nama_gedung": "Departemen Kimia", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "KIMIA", "lainnya": "", "alamat": "", "koordinat": "-7.283859, 112.794667", "foto": "", "lantai": "3", "tahun_berdiri": "1975", "keterangan": "Departemen Kimia ITS berfokus pada riset kimia murni dan terapan, termasuk kimia bahan dan rekayasa proses. Laboratorium kimia dilengkapi peralatan analitik modern."}, "geometry": {"type": "Polygon", "coordinates": [[[112.79434877767284, -7.28371897394405], [112.79438039390402, -7.283762779238163], [112.79451419901376, -7.283785750934061], [112.79500567547453, -7.283780646112865], [112.79500310229935, -7.283956762411191], [112.79451677218893, -7.2839516575919125], [112.79445758915963, -7.283944000362907], [112.79433407675064, -7.283841903963604], [112.79429290594764, -7.283852113604569], [112.79425736433402, -7.283819364863894], [112.79434877767284, -7.28371897394405]]]}}, {"type": "Feature", "properties": {"id": "G032", "nama_gedung": "Departemen Fisika", "kategori": "Akademik", "fakultas": "FAKULTAS SAINS DAN ANALITIK DATA (FSAD)", "prodi": "FISIKA", "lainnya": "", "alamat": "", "koordinat": "-7.283995, 112.795243", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79500567547456, -7.283780646112865], [112.79538393222704, -7.283801065397378], [112.79536849317591, -7.284337071283103], [112.79524240759173, -7.284342176097953], [112.79524755394212, -7.2839440003628955], [112.79500310229936, -7.283956762411191], [112.79500567547456, -7.283780646112865]]]}}, {"type": "Feature", "properties": {"id": "G033", "nama_gedung": "Gedung C Its", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "TEKNIK FISIKA, TEKNIK MESIN", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.284390, 112.795644", "foto": "", "lantai": "5", "tahun_berdiri": "1970", "keterangan": "Gedung C ITS menampung sebagian kegiatan akademik FT-IRS, khususnya program studi Teknik Fisika dan Teknik Mesin. Gedung ini menjadi salah satu pusat pembelajaran rekayasa terapan di kampus ITS."}, "geometry": {"type": "Polygon", "coordinates": [[[112.79546627383301, -7.283704073787672], [112.79562581069459, -7.283688759321067], [112.7956412497457, -7.283533062214195], [112.7957699085051, -7.283530509802133], [112.79573645722769, -7.28526104182891], [112.79558463989162, -7.285255937024503], [112.79558978624198, -7.285072164026924], [112.79546627383301, -7.285061954413714], [112.79546370065783, -7.284888390953968], [112.79558978624198, -7.284883286145338], [112.7956026521179, -7.28450042533033], [112.795466273833, -7.284477453671056], [112.79548171288413, -7.284250289421274], [112.79560522529312, -7.284237527381359], [112.7956283838698, -7.283895504576134], [112.79546627383301, -7.2838878473461675], [112.79546627383301, -7.283704073787672]]]}}, {"type": "Feature", "properties": {"id": "G034", "nama_gedung": "Gedung E Its", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "TEKNIK FISIKA", "lainnya": "Laboratorium Sistem Tertanam dan Siber-Fisika, Lab Rekayasa Fotonika-I, Laboratorium Komputasi dan Sistem Siber-Fisik, Laboratorium Instrumentasi, Kontrol, dan Optimisasi, Laboratorium Rekayasa Bahan ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.283779, 112.796092", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Laboratorium Sistem Tertanam dan Siber-Fisika, Lab Rekayasa Fotonika-I, Laboratorium Komputasi dan Sistem Siber-Fisik, Laboratorium Instrumentasi, Kontrol, dan Optimisasi, Laboratorium Rekayasa Bahan ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79583166470957, -7.283675997265151], [112.79635659244778, -7.2836836544987635], [112.79636431197336, -7.283877637706008], [112.79582137200886, -7.283877637706013], [112.79583166470957, -7.283675997265151]]]}}, {"type": "Feature", "properties": {"id": "G035", "nama_gedung": "Kantin Teknik Fisika", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Departemen Teknik Fisika, Institut Teknologi Sepuluh Nopember, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.284112, 112.796069", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79595260394339, -7.284058858784332], [112.79618418971026, -7.2840690684203615], [112.796194482411, -7.284163507542662], [112.79594745759302, -7.284155850317258], [112.79595260394339, -7.284058858784332]]]}}, {"type": "Feature", "properties": {"id": "G036", "nama_gedung": "Gedung D Its", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "TEKNIK MESIN", "lainnya": "Lab Mekanika Benda Padat", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.284362, 112.796089", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Lab Mekanika Benda Padat"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79581622565847, -7.284286023131097], [112.79634629974706, -7.284278365907821], [112.7963565924478, -7.284446824790167], [112.79581622565847, -7.284436615162715], [112.79581622565847, -7.284286023131097]]]}}, {"type": "Feature", "properties": {"id": "G038", "nama_gedung": "Departemen Teknik Sistem Industri", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "TEKNIK INDUSTRI", "lainnya": "Auditorium Jurusan Teknik Industri ITS, Laboratorium Sistem Manufaktur Teknik Industri ITS", "alamat": "Campus ITS 60111, Jl. ITS Raya, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.283725, 112.797423", "foto": "", "lantai": "4", "tahun_berdiri": "1975", "keterangan": "Auditorium Jurusan Teknik Industri ITS, Laboratorium Sistem Manufaktur Teknik Industri ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79735241124536, -7.28340288918166], [112.79755569208514, -7.283418203658058], [112.7975453993844, -7.283696416554442], [112.79749136270547, -7.28369896896553], [112.79749136270547, -7.283778093702254], [112.79752738715808, -7.283780646112847], [112.79751452128215, -7.284012915419285], [112.79734726489498, -7.2840256774656025], [112.79734785628445, -7.283954110202954], [112.79723661836192, -7.283946552772582], [112.79721860613562, -7.283821484680968], [112.79736013077091, -7.283824037091357], [112.79735241124536, -7.28340288918166]]]}}, {"type": "Feature", "properties": {"id": "G039", "nama_gedung": "Parkir Motor Teknik Fisika", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.283643, 112.796959", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7969201178139, -7.283453937434234], [112.79711053277775, -7.283466699496427], [112.79712854500407, -7.283762779238137], [112.79672455649967, -7.283778093702256], [112.7967374223756, -7.283622396626384], [112.79692011781388, -7.283640263506674], [112.7969201178139, -7.283453937434234]]]}}, {"type": "Feature", "properties": {"id": "G040", "nama_gedung": "Departemen Teknik Sistem Industri", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.283860, 112.797581", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79750937493178, -7.283779369907535], [112.7976483263919, -7.283785750934069], [112.7976431800415, -7.283926133494705], [112.7975702967392, -7.283928480339537], [112.7975396455309, -7.283961881755847], [112.79751818838803, -7.283946712699069], [112.79752738715807, -7.283780646112847], [112.79750937493178, -7.283779369907535]]]}}, {"type": "Feature", "properties": {"id": "G041", "nama_gedung": "Auditorium Sinar Mas Teknik Industri Its", "kategori": "Penunjang", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.283854, 112.797860", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79764775335111, -7.283801382389411], [112.79765604591755, -7.2837142834318], [112.79807804664827, -7.283724493075676], [112.7980703271227, -7.2839465527725995], [112.79798798551668, -7.283954210001585], [112.79798283916632, -7.284025677465603], [112.79784388770622, -7.284030782284041], [112.79784388770621, -7.28395421000157], [112.79773581434834, -7.283954210001559], [112.79773581434836, -7.283989943735013], [112.79765347274235, -7.283977181687655], [112.7976431800415, -7.283926133494705], [112.79764775335111, -7.283801382389411]]]}}, {"type": "Feature", "properties": {"id": "G044", "nama_gedung": "Gedung Baru Jti", "kategori": "Pnunjang", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "", "lainnya": "KWU Teknik Industri HMTI ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.283425, 112.797736", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "KWU Teknik Industri HMTI ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79764575321678, -7.283168067145076], [112.79781815595435, -7.28317572438734], [112.79781043642878, -7.2834922236198265], [112.7978644731077, -7.283497328444319], [112.79785932675733, -7.283647920740896], [112.79763546051605, -7.283650473152262], [112.79764575321678, -7.283168067145076]]]}}, {"type": "Feature", "properties": {"id": "G045", "nama_gedung": "Departemen Teknik Kimia", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "", "lainnya": "Laboratorium Pengolahan Limbah Industri dan Biomassa", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.283002, 112.796681", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Laboratorium Pengolahan Limbah Industri dan Biomassa"}, "geometry": {"type": "Polygon", "coordinates": [[[112.796356592448, -7.282907720830311], [112.79700503259517, -7.282917930492536], [112.79699473989443, -7.28310170437331], [112.796356592448, -7.283081285056957], [112.796356592448, -7.282907720830311]]]}}, {"type": "Feature", "properties": {"id": "G046", "nama_gedung": "Aula Oedjoe Djoeriaman", "kategori": "Penunjang", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "", "lainnya": "", "alamat": "Jl. Parkir Kimia ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.282909, 112.797077", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79699988624479, -7.282810729027313], [112.79717228898235, -7.282815833859585], [112.7971619962816, -7.282935797400919], [112.7971208254786, -7.282940902231778], [112.79711053277782, -7.283037894006587], [112.79699988624482, -7.283009817442347], [112.79700503259518, -7.282917930492536], [112.79699988624479, -7.282810729027313]]]}}, {"type": "Feature", "properties": {"id": "G047", "nama_gedung": "Kantin Tekkim Its", "kategori": "Fasilitas Umum", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.282688, 112.797116", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79699988624479, -7.282810729027313], [112.7969947398944, -7.282568249428054], [112.79725205741315, -7.282588668767803], [112.79725205741313, -7.28274181378614], [112.79718855703763, -7.282759167649296], [112.79717228898237, -7.282815833859585], [112.79699988624479, -7.282810729027313]]]}}, {"type": "Feature", "properties": {"id": "G048", "nama_gedung": "Parkir Fakultas Teknologi Kelautan", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.282678, 112.796706", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79646209263063, -7.282586116350377], [112.79695356909141, -7.282575906680547], [112.79693555686508, -7.282780100032537], [112.79645694628026, -7.282769890367154], [112.79646209263063, -7.282586116350377]]]}}, {"type": "Feature", "properties": {"id": "G049", "nama_gedung": "Departemen Teknik Perkapalan", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI KELAUTAN (FTK)", "prodi": "TEKNIK PERKAPALAN", "lainnya": "Aula BG Munaf FTK ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.282392, 112.796749", "foto": "", "lantai": "4", "tahun_berdiri": "1965", "keterangan": "Aula BG Munaf FTK ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79646466580583, -7.282300245507865], [112.79703591069739, -7.282305350345948], [112.7970384838726, -7.282481467223819], [112.79645951945547, -7.282478914805812], [112.79646466580583, -7.282300245507865]]]}}, {"type": "Feature", "properties": {"id": "G050", "nama_gedung": "Plaza Dr Angka", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "Pusat Layanan Terpadu ITS (PLT-ITS), Direktorat Kemahasiswaan ITS, Sekretariat ITK, KANTOR DEWAN PROFESOR ITS SUKOLILO, UKPBJ (Unit Kerja Pengadaan Barang dan Jasa) ITS, Direktorat Pendidikan Sarjana dan Pascasarjana ITS, Badan Akademik & Kemahasiswaan, Direktorat Perencanaan dan Pengembangan, DPP SARPRAS - ITS, Biro Umum dan Reformasi Birokrasi ITS, Unit Pengembangan Smart Eco Campus, Direktorat Sumber Daya Manusia dan Organisasi ITS, ITS Global Kampong, Digital Innovation Lounge (DILo) ITS, Teater A, Sekretariat BK MWA WM ITS, Kearsipan dan Dokumentasi Multimedia ITS ", "alamat": "Jl. Raya ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.282764, 112.794764", "foto": "", "lantai": "6", "tahun_berdiri": "2005", "keterangan": "Pusat Layanan Terpadu ITS (PLT-ITS), Direktorat Kemahasiswaan ITS, Sekretariat ITK, KANTOR DEWAN PROFESOR ITS SUKOLILO, UKPBJ (Unit Kerja Pengadaan Barang dan Jasa) ITS, Direktorat Pendidikan Sarjana dan Pascasarjana ITS, Badan Akademik & Kemahasiswaan, Direktorat Perencanaan dan Pengembangan, DPP SARPRAS - ITS, Biro Umum dan Reformasi Birokrasi ITS, Unit Pengembangan Smart Eco Campus, Direktorat Sumber Daya Manusia dan Organisasi ITS, ITS Global Kampong, Digital Innovation Lounge (DILo) ITS, Teater A, Sekretariat BK MWA WM ITS, Kearsipan dan Dokumentasi Multimedia ITS "}, "geometry": {"type": "Polygon", "coordinates": [[[112.7942055788149, -7.282333107901957], [112.79452963806503, -7.282029689006932], [112.7948435654379, -7.282318112440864], [112.79480496781007, -7.28237937049146], [112.79486929718975, -7.282435523697136], [112.79496965102206, -7.282361503560896], [112.79511632200774, -7.282542725252097], [112.79501854135064, -7.28264992678141], [112.79505713897844, -7.282698422702923], [112.79495678514613, -7.282774995199862], [112.79492076069353, -7.282734156536466], [112.79485385813867, -7.282787757281446], [112.795064858504, -7.28302513193216], [112.79509427798935, -7.282990582287981], [112.79517051951011, -7.283046986984418], [112.79511021071667, -7.283130738087162], [112.79512946532664, -7.28327459970771], [112.79516754002901, -7.283313399907324], [112.7952348488898, -7.283381991301593], [112.79515845775143, -7.2834617541974005], [112.7950499019232, -7.283517588215982], [112.79502175781961, -7.283437825330141], [112.79492526375009, -7.283485683063349], [112.79488103730156, -7.283453777908458], [112.7948327902668, -7.283505623784009], [112.79449506102344, -7.28313871438187], [112.79461567861038, -7.283050975132528], [112.7948207285081, -7.283262346931356], [112.79495340785371, -7.283370026866018], [112.7949815519573, -7.283302228391659], [112.79456341098937, -7.282827638783948], [112.7947523785422, -7.28265216014634], [112.79459557567921, -7.282504598511516], [112.79447495809232, -7.28259233786779], [112.7942055788149, -7.282333107901957]]]}}, {"type": "Feature", "properties": {"id": "G052", "nama_gedung": "Departemen Teknik Fisika", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "", "lainnya": "HMTF ITS", "alamat": "Institut Teknologi Sepuluh Nopember, Ruang E100, Kampus, Jl. Teknik Industri, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.283176, 112.795573", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "HMTF ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79528872474529, -7.28310425678779], [112.79563610339558, -7.283139990589011], [112.79563353022039, -7.283014922272364], [112.79580850613313, -7.283030236761985], [112.79580335978275, -7.283272716111374], [112.7952887247453, -7.283277820938372], [112.79528872474529, -7.28310425678779]]]}}, {"type": "Feature", "properties": {"id": "G053", "nama_gedung": "Departemen Teknik Kimia", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI INDUSTRI DAN REKAYASA SISTEM (FT-IRS)", "prodi": "", "lainnya": "", "alamat": "Jl. Teknik Kimia, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.283009, 112.796208", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7960169333233, -7.282963873969816], [112.79615331160821, -7.282948559477898], [112.79615073843301, -7.2826882130356685], [112.79632314117057, -7.282700975119693], [112.79631027529464, -7.283311002312446], [112.79615073843303, -7.283328869205147], [112.79615073843303, -7.283124676103111], [112.79601950649848, -7.283114466445562], [112.7960169333233, -7.282963873969816]]]}}, {"type": "Feature", "properties": {"id": "G054", "nama_gedung": "Departemen Teknik Sistem Perkapalan", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI KELAUTAN (FTK)", "prodi": "TEKNIK SISTEM PERKAPALAN, TEKNIK PERKAPALAN", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.282088, 112.796370", "foto": "", "lantai": "4", "tahun_berdiri": "1975", "keterangan": "Departemen Teknik Sistem Perkapalan ITS mendalami sistem propulsi, permesinan kapal, dan keselamatan maritim. Gedung ini menampung laboratorium dan ruang studio desain sistem perkapalan."}, "geometry": {"type": "Polygon", "coordinates": [[[112.7961327262067, -7.282333426954292], [112.79627167766681, -7.28233342695429], [112.79627167766682, -7.281861229216301], [112.79614032577221, -7.281850977789138], [112.7961430189075, -7.281680007249676], [112.7967065442735, -7.2816825596722365], [112.79670397109831, -7.2818688864808765], [112.7964440804044, -7.281866334059373], [112.79642606817806, -7.282713737203365], [112.79632314117057, -7.282700975119693], [112.79627925753178, -7.282697726640662], [112.7962768240172, -7.282499334149601], [112.79613787255711, -7.282489124477818], [112.7961327262067, -7.282333426954292]]]}}, {"type": "Feature", "properties": {"id": "G055", "nama_gedung": "Mushola Ftk Its", "kategori": "Fasilitas Umum", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.281934, 112.796527", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Fasilitas Umum"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7964421846557, -7.2819555215232405], [112.79650060828615, -7.281866889227287], [112.79660876361636, -7.28189696311657], [112.79654958058707, -7.28200926964173], [112.7964421846557, -7.2819555215232405]]]}}, {"type": "Feature", "properties": {"id": "G058", "nama_gedung": "Departemen Teknik Kelautan", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI KELAUTAN (FTK)", "prodi": "TEKNIK KELAUTAN", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.281801, 112.797273", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79715252699692, -7.2816609151283425], [112.79740119864701, -7.281669082880893], [112.79739461131855, -7.281936985081488], [112.79715252699694, -7.281936985081472], [112.79714593966844, -7.281860208247662], [112.79715252699692, -7.2816609151283425]]]}}, {"type": "Feature", "properties": {"id": "G060", "nama_gedung": "Departemen Teknik Transportasi Laut", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI KELAUTAN (FTK)", "prodi": "TEKNIK TRANSPORTASI LAUT", "lainnya": "", "alamat": "Kampus ITS, Jl. Teknik Kimia, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.282293, 112.798454", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79824015668507, -7.2821802817964825], [112.79867502329172, -7.282154757598408], [112.79867502329174, -7.282384475328628], [112.79847946197751, -7.282392132584271], [112.7984743156271, -7.282458495461057], [112.79831220559032, -7.282455943042919], [112.7983122055903, -7.282394685002796], [112.79824272986025, -7.282392132584268], [112.79824015668507, -7.2821802817964825]]]}}, {"type": "Feature", "properties": {"id": "G061", "nama_gedung": "Brin (Badan Riset Dan Inovasi Nasional) - Kawasan Sains Said Djauharsjah Jenie", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "Workshop Pengolahan Asbuton", "alamat": "Jl. Teknik Kimia, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.280942, 112.799257", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Workshop Pengolahan Asbuton"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79832667970075, -7.2810888019796085], [112.79833874145943, -7.280857488318563], [112.79814575332038, -7.280861476486166], [112.79817389742401, -7.280626174538221], [112.79834075175255, -7.2806361449622745], [112.79835482380435, -7.280183487488023], [112.79863626484045, -7.280171522967092], [112.79863224425422, -7.2805025412618996], [112.79905440580839, -7.280514505773997], [112.79905440580838, -7.280430754182574], [112.79895389115265, -7.280331049886665], [112.79943133576744, -7.279877145799401], [112.79959467208306, -7.280051628479281], [112.79946274659737, -7.280226111091279], [112.79961351858103, -7.280400593635386], [112.79948159309534, -7.280556381563849], [112.79928056378384, -7.280400593635384], [112.79927377226299, -7.280737957233308], [112.79934338544366, -7.28071216943819], [112.79934338544368, -7.280805642136815], [112.80088879827588, -7.280849262722805], [112.80090136260785, -7.281148375198426], [112.79988993388433, -7.281148375198422], [112.7999087803823, -7.28160327503925], [112.7986161619093, -7.281599286878279], [112.79862420308176, -7.281399878783879], [112.79833472087321, -7.281375949806608], [112.79832667970075, -7.2810888019796085]]]}}, {"type": "Feature", "properties": {"id": "G062", "nama_gedung": "Its Research Center", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "PT. Zeniora Edukasi Teknologi, ITS Travel Surabaya, Tekno Sains Academy (Training Center), INO-G (Innovative Generation), Direktorat Pengembangan Teknologi dan Sistem Informasi (DPTSI) - ITS, Galeri Riset & Inovasi Teknologi (GRIT), RAN Law Finance and Consulting - Lantai 7 Research Center ITS, GESITS ITS Tekno Sains, ", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.281169, 112.797310", "foto": "", "lantai": "10", "tahun_berdiri": "2008", "keterangan": "PT. Zeniora Edukasi Teknologi, ITS Travel Surabaya, Tekno Sains Academy (Training Center), INO-G (Innovative Generation), Direktorat Pengembangan Teknologi dan Sistem Informasi (DPTSI) - ITS, Galeri Riset & Inovasi Teknologi (GRIT), RAN Law Finance and Consulting - Lantai 7 Research Center ITS, GESITS ITS Tekno Sains, "}, "geometry": {"type": "Polygon", "coordinates": [[[112.79710538642749, -7.280822392442341], [112.79748107000485, -7.280840259434229], [112.79750680175671, -7.281077635115957], [112.79767920449426, -7.28108018754195], [112.79766119226794, -7.281220570949732], [112.79748364318002, -7.281212913674081], [112.7974682041289, -7.281519204598242], [112.7970642156245, -7.281491127938906], [112.79710538642749, -7.280822392442341]]]}}, {"type": "Feature", "properties": {"id": "G063", "nama_gedung": "Departemen Studi Pembangunan", "kategori": "Akademik", "fakultas": "FAKULTAS DESAIN KREATIF DAN BISNIS DIGITAL (F-DKBD)", "prodi": "STUDI PEMBANGUNAN", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.282495, 112.795487", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79518126894945, -7.282510360594843], [112.79544146842441, -7.282283297445034], [112.7955748618261, -7.2823829438774705], [112.79577906900896, -7.282598572147212], [112.79567367175328, -7.282714553976705], [112.79544805575287, -7.282498925762726], [112.7952833725409, -7.282619808259085], [112.79518126894945, -7.282510360594843]]]}}, {"type": "Feature", "properties": {"id": "G065", "nama_gedung": "Perpustakaan Its", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "TEKNIK LEPAS PANTAI", "lainnya": "Lab. Kota Cerdas dan Keamanan Siber (KCKS) - Dept. Teknologi Informasi ELECTICS ITS, Pusat Penjaminan Mutu Institut Teknologi Sepuluh November, Co-Working Space Perpustakaan ITS, Kantor Redaksi ITS Online, ", "alamat": "Kampus ITS, JL ITS Raya, Sukolilo, 60111, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.281647, 112.795529", "foto": "", "lantai": "5", "tahun_berdiri": "1970", "keterangan": "Lab. Kota Cerdas dan Keamanan Siber (KCKS) - Dept. Teknologi Informasi ELECTICS ITS, Pusat Penjaminan Mutu Institut Teknologi Sepuluh November, Co-Working Space Perpustakaan ITS, Kantor Redaksi ITS Online, "}, "geometry": {"type": "Polygon", "coordinates": [[[112.7952887247453, -7.281406897950318], [112.79533771800082, -7.281378310799103], [112.79543323426377, -7.281386478556766], [112.79550075438068, -7.281324403594682], [112.79584329546165, -7.281700120339151], [112.79576754118413, -7.281768729449789], [112.79577248168052, -7.28186020824766], [112.79569524678031, -7.281925478980072], [112.79566379076057, -7.281896146341739], [112.79563414778242, -7.281925550234726], [112.79557815549033, -7.281982724465572], [112.79523726124158, -7.2816161966805995], [112.795229541716, -7.281560043372312], [112.79528357839492, -7.281519204598228], [112.7952887247453, -7.281406897950318]]]}}, {"type": "Feature", "properties": {"id": "G068", "nama_gedung": "Gedung Pascasarjana", "kategori": "Akademik", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Gedung Program Pascasarjana ITS Kampus ITS Sukolilo, Jl. Arif Rahman Hakim, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.280780, 112.795553", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79534759899356, -7.28076736210288], [112.79552710369464, -7.28060237314113], [112.79555388898352, -7.28061890742686], [112.79559956430792, -7.280586037597037], [112.79567696541754, -7.280646479107118], [112.79564732243941, -7.28070855416308], [112.79569508057088, -7.280759194333919], [112.79568519957814, -7.280940518769757], [112.79553204419102, -7.280956854300908], [112.79544146842441, -7.28085884110503], [112.79539371029296, -7.280809834499082], [112.79534759899356, -7.28076736210288]]]}}, {"type": "Feature", "properties": {"id": "G070", "nama_gedung": "Gedung Fkk", "kategori": "Akademik", "fakultas": "FAKULTAS KEDOKTERAN DAN KESEHATAN", "prodi": "TEKNOLOGI KEDOKTERAN, KEDOKTERAN", "lainnya": "", "alamat": "gedung fakultas kedokteran dan kesehatan, kampus its lantai 2, Keputih, Sukolilo, Surabaya, East Java 60117", "koordinat": "-7.280447, 112.795247", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79508410585439, -7.280501092758282], [112.79509069318287, -7.280308333256767], [112.79514339181071, -7.2803132339231045], [112.79522573341669, -7.280256059479399], [112.79527433828602, -7.280293810039837], [112.79530148769422, -7.280264227257492], [112.79542005960684, -7.280401445907669], [112.795408531782, -7.280452086113209], [112.79543817476016, -7.280496192094018], [112.79538547613234, -7.28053213029735], [112.79530313452635, -7.280612174467276], [112.79525043589851, -7.280670982419709], [112.79508410585439, -7.280501092758282]]]}}, {"type": "Feature", "properties": {"id": "G071", "nama_gedung": "Gedung Rektorat Its", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Kampus ITS, Sukolilo, Jl. Raya ITS, Keputih, Surabaya, Jawa Timur 60117", "koordinat": "-7.281439, 112.794536", "foto": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/Rektorat_ITS.jpg/800px-Rektorat_ITS.jpg", "lantai": "5", "tahun_berdiri": "1960", "keterangan": "Gedung Rektorat ITS merupakan pusat administrasi dan pimpinan Institut Teknologi Sepuluh Nopember. Bangunan ikonik ini menjadi simbol ITS dan sering digunakan sebagai latar foto wisuda."}, "geometry": {"type": "Polygon", "coordinates": [[[112.79424401561923, -7.2813532970402814], [112.79450905266353, -7.281095502097662], [112.79487958989048, -7.281437527038903], [112.79460426014549, -7.281746370231872], [112.79454837217757, -7.281685389280931], [112.79446788186054, -7.281746370231854], [112.7942491619696, -7.2815268618686515], [112.79431091817413, -7.281440079462866], [112.79424401561923, -7.2813532970402814]]]}}, {"type": "Feature", "properties": {"id": "G072", "nama_gedung": "Kantin Arsitektur", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Teknik Teknologi, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.280381, 112.794037", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": ""}, "geometry": {"type": "Polygon", "coordinates": [[[112.79394826129612, -7.280295156334696], [112.7941291876765, -7.280299144507275], [112.79412918767649, -7.280462659552588], [112.79394424070988, -7.280466647723661], [112.79394826129612, -7.280295156334696]]]}}, {"type": "Feature", "properties": {"id": "G073", "nama_gedung": "Yayasan Manarul Ilmi Its", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "Sekretariat JMMI ITS", "alamat": "Kompleks Masjid Manarul Ilmi ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.282643, 112.792582", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Sekretariat JMMI ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79253542729492, -7.282430418860547], [112.79271297638284, -7.282455943042907], [112.79262291525127, -7.282869434594796], [112.79245308568892, -7.282818386275692], [112.79253542729492, -7.282430418860547]]]}}, {"type": "Feature", "properties": {"id": "G074", "nama_gedung": "Tempat Wudhu Perempuan", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.282751, 112.793011", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": ""}, "geometry": {"type": "Polygon", "coordinates": [[[112.79294456214966, -7.28266013644951], [112.79310924536165, -7.2827009751196785], [112.79307322090904, -7.282843910435967], [112.79291625722261, -7.28280051936263], [112.79294456214966, -7.28266013644951]]]}}, {"type": "Feature", "properties": {"id": "G075", "nama_gedung": "Masjid Manarul Ilmi", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Kampus ITS, Jalan Raya ITS Campus, Sukolilo, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.282360, 112.793072", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": ""}, "geometry": {"type": "Polygon", "coordinates": [[[112.79278759846324, -7.282621850192868], [112.7928159033903, -7.282506991403281], [112.79274128130987, -7.282501886567507], [112.79283134244142, -7.2821011567777525], [112.7929030390891, -7.282112692218392], [112.79293169627373, -7.281986297854774], [112.79339486780745, -7.282101156777754], [112.79326620904811, -7.282749471035691], [112.79310924536168, -7.282700975119661], [112.79294456214969, -7.282660136449496], [112.79278759846324, -7.282621850192868]]]}}, {"type": "Feature", "properties": {"id": "G076", "nama_gedung": "Departemen Teknik Sipil", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK SIPIL", "lainnya": "Laboratorium Beton, Material Maju, dan Komputasi Mekanik FTSPK-ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.280795, 112.793319", "foto": "", "lantai": "4", "tahun_berdiri": "1965", "keterangan": "Laboratorium Beton, Material Maju, dan Komputasi Mekanik FTSPK-ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79324305047143, -7.280577359339012], [112.79341288003378, -7.280579911767842], [112.79338714828191, -7.281024034166541], [112.79323275777068, -7.2810112720347995], [112.79324305047143, -7.280577359339012]]]}}, {"type": "Feature", "properties": {"id": "G077", "nama_gedung": "Departemen Teknik Sipil", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK SIPIL", "lainnya": "Construction Management Laboratory of Civil Engineering FT-SPK ITS", "alamat": "Keputih, Sukolilo, Surabaya, East Java 60117", "koordinat": "-7.281034, 112.793548", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Construction Management Laboratory of Civil Engineering FT-SPK ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79338714828191, -7.281024034166541], [112.79339131774735, -7.280952070460367], [112.79358013642096, -7.2809474613705625], [112.79357756324576, -7.280888755551454], [112.79364703897582, -7.280881098270147], [112.793649612151, -7.280980642917078], [112.79374224645775, -7.280965328357478], [112.79376025868407, -7.281034243871701], [112.79366247802696, -7.281039348724183], [112.79364961215101, -7.28115165546413], [112.79338714828191, -7.281138893336003], [112.79338714828191, -7.281024034166541]]]}}, {"type": "Feature", "properties": {"id": "G079", "nama_gedung": "Departemen Teknik Sipil", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK SIPIL", "lainnya": "", "alamat": "", "koordinat": "-7.280512, 112.793619", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79341288003378, -7.280579911767842], [112.79336123344895, -7.280579135552959], [112.79337685558116, -7.280419108721937], [112.79386575886674, -7.28044208058916], [112.79386844394917, -7.280598611991766], [112.79373710010738, -7.280602883626845], [112.79341288003378, -7.280579911767842]]]}}, {"type": "Feature", "properties": {"id": "G080", "nama_gedung": "Departemen Teknik Sipil", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK SIPIL", "lainnya": "Lab Uji Bahan ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.280585, 112.794084", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Lab Uji Bahan ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79386710140798, -7.280520346297286], [112.79429547912298, -7.280521205900628], [112.794295479123, -7.280646274912856], [112.79389511508485, -7.280656871609647], [112.79389406379384, -7.2805977787693745], [112.79386844394917, -7.280598611991766], [112.79386710140798, -7.280520346297286]]]}}, {"type": "Feature", "properties": {"id": "G081", "nama_gedung": "Departemen Arsitektur Its", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK ARSITEKTUR", "lainnya": "Himastpati", "alamat": "Keputih, Sukolilo, Surabaya, East Java 60117", "koordinat": "-7.280998, 112.794155", "foto": "", "lantai": "4", "tahun_berdiri": "1966", "keterangan": "Himastpati"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79412806729029, -7.28065070591133], [112.79429547912301, -7.280646274912873], [112.7943134913493, -7.281100606949463], [112.79428004007187, -7.281159312740828], [112.79406646653133, -7.281325220370563], [112.79395839317347, -7.281225675800099], [112.7940124298524, -7.281159312740839], [112.79394295412234, -7.281100606949455], [112.79396353952383, -7.281080187541975], [112.79390178331938, -7.281031691445439], [112.79390060545688, -7.280965484104137], [112.79404330795464, -7.281026586592854], [112.79411793003509, -7.2809806429170765], [112.79412806729029, -7.28065070591133]]]}}, {"type": "Feature", "properties": {"id": "G082", "nama_gedung": "Departemen Teknik Sipil", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK SIPIL", "lainnya": "Laboratorium Struktur", "alamat": "Departemen Teknik Sipil ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.280331, 112.792927", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Laboratorium Struktur"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79281333021513, -7.280255753187697], [112.79304234280679, -7.280258305618373], [112.79303719645642, -7.280414003862404], [112.79280818386475, -7.280396136853534], [112.79281333021513, -7.280255753187697]]]}}, {"type": "Feature", "properties": {"id": "G083", "nama_gedung": "Departemen Teknik Sipil", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK SIPIL", "lainnya": "", "alamat": "", "koordinat": "-7.280101, 112.793126", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79306807455868, -7.280403794143143], [112.79307064773386, -7.280268515340949], [112.79304234280681, -7.280258305618373], [112.79301661105492, -7.280217466725751], [112.79274385448507, -7.280204704571049], [112.79273870813468, -7.279964775994942], [112.7930479553591, -7.279966957474633], [112.79304491598197, -7.279900965181819], [112.7931787210917, -7.2798984127491], [112.79318901379246, -7.279931594373253], [112.79359300229686, -7.279941804103268], [112.79359814864723, -7.280084740299015], [112.79327907492403, -7.280071978140541], [112.79327135539845, -7.280135788929352], [112.79324305047137, -7.280416556292176], [112.79306807455868, -7.280403794143143]]]}}, {"type": "Feature", "properties": {"id": "G085", "nama_gedung": "Departemen Teknik Sipil", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK SIPIL", "lainnya": "", "alamat": "", "koordinat": "-7.280222, 112.793666", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79359731959315, -7.28006171391828], [112.79373535034827, -7.280060032759889], [112.79373535034823, -7.280380209690764], [112.79359536961809, -7.280385110356302], [112.79359731959315, -7.28006171391828]]]}}, {"type": "Feature", "properties": {"id": "G086", "nama_gedung": "Departemen Perencanaan Wilayah Dan Kota", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "PWK", "lainnya": "", "alamat": "Jalan Raya ITS Campus ITS Sukolilo Surabaya Jawa Timur 60111, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.279661, 112.794079", "foto": "", "lantai": "3", "tahun_berdiri": "1974", "keterangan": "Departemen Perencanaan Wilayah dan Kota (PWK) ITS merupakan salah satu program PWK tertua di Indonesia, aktif dalam riset tata kota dan pengembangan kawasan perkotaan di Jawa Timur."}, "geometry": {"type": "Polygon", "coordinates": [[[112.79388850573538, -7.279574866260666], [112.79426727712296, -7.279597736073762], [112.79426892395507, -7.279748023387981], [112.79388850573538, -7.279723520024947], [112.79388850573538, -7.279574866260666]]]}}, {"type": "Feature", "properties": {"id": "G087", "nama_gedung": "Departemen Perencanaan Wilayah Dan Kota", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "PWK", "lainnya": "", "alamat": "", "koordinat": "-7.279716, 112.794397", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79433479723987, -7.2795634313537], [112.79445666281673, -7.279551996446421], [112.79445172232037, -7.279881975082084], [112.79434467823258, -7.279878707968077], [112.79433479723987, -7.2795634313537]]]}}, {"type": "Feature", "properties": {"id": "G092", "nama_gedung": "Departemen Sistem Informasi", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "SISTEM INFORMASI", "lainnya": "ISICO - Information Systems International Conference, Himpunan Mahasiswa Sistem Informasi", "alamat": "Hosts : Department of Information Systems, Institut Teknologi Sepuluh Nopember, Jl. Raya ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.280744, 112.796093", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "ISICO - Information Systems International Conference, Himpunan Mahasiswa Sistem Informasi"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79579564025724, -7.280567149623467], [112.79608589820067, -7.2805769427435205], [112.7961738970098, -7.280579911767856], [112.79617690022245, -7.28055314273252], [112.79628197036764, -7.280549282620703], [112.79627425084209, -7.281018929313907], [112.79605038460079, -7.280988300196719], [112.79605553095116, -7.2807407147561065], [112.79579049390688, -7.28073560990022], [112.79579564025724, -7.280567149623467]]]}}, {"type": "Feature", "properties": {"id": "G093", "nama_gedung": "Parkir Motor Sistem Informasi", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.280443, 112.796123", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": ""}, "geometry": {"type": "Polygon", "coordinates": [[[112.79595260394366, -7.280347640683025], [112.79629998259395, -7.280362955263749], [112.79630512894433, -7.280531415617225], [112.79593973806773, -7.280526310758964], [112.79595260394366, -7.280347640683025]]]}}, {"type": "Feature", "properties": {"id": "G094", "nama_gedung": "Departemen Sistem Informasi", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.280653, 112.796473", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79631799482027, -7.280569702052358], [112.79661390996677, -7.280585016625523], [112.79662677584271, -7.280745819611941], [112.79632056799544, -7.280710085619954], [112.79631799482027, -7.280569702052358]]]}}, {"type": "Feature", "properties": {"id": "G095", "nama_gedung": "Departemen Sistem Informasi", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "SISTEM INFORMASI", "lainnya": "", "alamat": "", "koordinat": "-7.280505, 112.796742", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79663706854342, -7.280398689283408], [112.79684034938327, -7.280406346572976], [112.79685578843439, -7.280549282620718], [112.79676058095244, -7.2805722544812586], [112.79675800777724, -7.280633512770362], [112.79661817174791, -7.280638282117875], [112.79661390996677, -7.280585016625539], [112.79671683697426, -7.280579911767856], [112.79671683697424, -7.280480367031939], [112.79662677584271, -7.280459947596219], [112.79663706854342, -7.280398689283408]]]}}, {"type": "Feature", "properties": {"id": "G096", "nama_gedung": "Departemen Sistem Informasi", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "", "lainnya": "Laboratorium Of Smart And Resilient Infrastruktur", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.280375, 112.796924", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Laboratorium Of Smart And Resilient Infrastruktur"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79681461763136, -7.280250648326305], [112.7970333375223, -7.280235333741731], [112.79700503259524, -7.280533968046357], [112.79685266363275, -7.280520352945085], [112.79684034938327, -7.280406346572976], [112.79680655597645, -7.2804050736251655], [112.79681461763136, -7.280250648326305]]]}}, {"type": "Feature", "properties": {"id": "G097", "nama_gedung": "Plaza Si", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.280449, 112.796570", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": ""}, "geometry": {"type": "Polygon", "coordinates": [[[112.79652899518562, -7.280368060123893], [112.79660876361642, -7.28037061255392], [112.79660876361642, -7.280526310758943], [112.79653414153601, -7.280533968046341], [112.79652899518562, -7.280368060123893]]]}}, {"type": "Feature", "properties": {"id": "G098", "nama_gedung": "Kantin Informatika", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "TEKNIK INFORMATIKA", "lainnya": "", "alamat": "Jl. Teknik Kimia, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.280083, 112.796992", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": ""}, "geometry": {"type": "Polygon", "coordinates": [[[112.79693813004039, -7.2799596711302135], [112.7970590692742, -7.279969880859589], [112.79703848387268, -7.280204704571047], [112.79693298369001, -7.280207257002018], [112.79693813004039, -7.2799596711302135]]]}}, {"type": "Feature", "properties": {"id": "G099", "nama_gedung": "Departemen Teknik Informatika", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNOLOGI ELEKTRO DAN INFORMATIKA CERDAS (FT-EIC)", "prodi": "TEKNIK INFORMATIKA", "lainnya": "PIKTI ITS, Laboratorium Algoritma dan Pemrograman, Himpunan Mahasiswa Teknik Computer-Informatika (HMTC) ITS, Laboratorium Pemrograman Departemen Informatika ITS Surabaya, Laboratorium Komputasi Cerdas dan Visi (KCV), Mushola Teknik Informatika ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.279610, 112.797334", "foto": "", "lantai": "6", "tahun_berdiri": "1985", "keterangan": "PIKTI ITS, Laboratorium Algoritma dan Pemrograman, Himpunan Mahasiswa Teknik Computer-Informatika (HMTC) ITS, Laboratorium Pemrograman Departemen Informatika ITS Surabaya, Laboratorium Komputasi Cerdas dan Visi (KCV), Mushola Teknik Informatika ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7970178984712, -7.2797478191932745], [112.79745533825304, -7.27976313379447], [112.7974836431801, -7.279729952157886], [112.79749393588084, -7.279464498976626], [112.79746563095378, -7.279433869753286], [112.79701789847122, -7.279431317317928], [112.7969854706428, -7.279389699382294], [112.79697930084339, -7.279321562583167], [112.79702561799677, -7.279275618732765], [112.7974656309538, -7.279275618732768], [112.79752224080792, -7.279329219891132], [112.79758657018759, -7.279319010147178], [112.79760458241392, -7.279400688092336], [112.7976277409906, -7.279428764882542], [112.79763288734095, -7.279745266759679], [112.79758657018758, -7.27980397272849], [112.79757627748684, -7.279908622479883], [112.79750165540638, -7.279890755450885], [112.79745533825302, -7.279931594373253], [112.7970359106975, -7.279926489508162], [112.79695356909151, -7.279855021390739], [112.7969561422667, -7.279816734894599], [112.7970178984712, -7.2797478191932745]]]}}, {"type": "Feature", "properties": {"id": "G100", "nama_gedung": "Plasa Prof Supeno Djanali", "kategori": "", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "TEKNIK INFORMATIKA", "lainnya": "", "alamat": "Jl. Teknik Kimia, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.279584, 112.797395", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": ""}, "geometry": {"type": "Polygon", "coordinates": [[[112.7973241063185, -7.279467051411796], [112.79747978341734, -7.279449184365222], [112.79745019190267, -7.27972229485678], [112.79731895996812, -7.279712085121769], [112.7973241063185, -7.279467051411796]]]}}, {"type": "Feature", "properties": {"id": "G101", "nama_gedung": "Departemen Teknik Geomatika", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK GEOMATIKA DAN TEKNIK PERTAMBANGAN", "lainnya": "", "alamat": "Jl. Raya ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.280134, 112.794622", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79455382591186, -7.27995221802765], [112.79468392564937, -7.279927714675782], [112.7946872193136, -7.2803312030324765], [112.7945620600725, -7.280331203032478], [112.79455382591186, -7.27995221802765]]]}}, {"type": "Feature", "properties": {"id": "G102", "nama_gedung": "Departemen Teknik Geomatika", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK GEOMATIKA DAN TEKNIK PERTAMBANGAN", "lainnya": "", "alamat": "Jl. Raya ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.279999, 112.794992", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79476132675897, -7.2799293482326215], [112.79519609043864, -7.279917913334678], [112.79521420559193, -7.280086169660775], [112.79475967992686, -7.28006166631623], [112.79476132675897, -7.2799293482326215]]]}}, {"type": "Feature", "properties": {"id": "G103", "nama_gedung": "Departemen Teknik Geofisika", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK GEOFISIKA", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.279976, 112.795548", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79528995986942, -7.27986073884054], [112.79581365248356, -7.279865639511777], [112.7958185929799, -7.28005023142166], [112.79572966404542, -7.280040430083211], [112.7957263703812, -7.280094337441984], [112.79531301551911, -7.280102505223051], [112.79528995986942, -7.27986073884054]]]}}, {"type": "Feature", "properties": {"id": "G104", "nama_gedung": "Gudang Teknik Geofisika", "kategori": "", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.279764, 112.796059", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": ""}, "geometry": {"type": "Polygon", "coordinates": [[[112.79595363321373, -7.279813365682788], [112.79610843543298, -7.279658177717049], [112.79616772138934, -7.2797088180065215], [112.79600633184158, -7.279872173739948], [112.79595363321373, -7.279813365682788]]]}}, {"type": "Feature", "properties": {"id": "G105", "nama_gedung": "Departemen Desain Interior", "kategori": "Akademik", "fakultas": "FAKULTAS DESAIN KREATIF DAN BISNIS DIGITAL (F-DKBD)", "prodi": "DESAIN INTERIOR", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.279561, 112.795838", "foto": "", "lantai": "3", "tahun_berdiri": "1985", "keterangan": "Departemen Desain Interior ITS menawarkan pendidikan desain ruang yang memadukan estetika dan teknologi. Studio desain dilengkapi peralatan digital fabrication modern."}, "geometry": {"type": "Polygon", "coordinates": [[[112.79574448553451, -7.279846036826617], [112.7957675411842, -7.279269390788249], [112.79592563706768, -7.279264490110505], [112.79591246241074, -7.279852571055088], [112.79574448553451, -7.279846036826617]]]}}, {"type": "Feature", "properties": {"id": "G106", "nama_gedung": "Departemen Desain Interior", "kategori": "Akademik", "fakultas": "FAKULTAS DESAIN KREATIF DAN BISNIS DIGITAL (F-DKBD)", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.279131, 112.795794", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79565226293587, -7.279055394477743], [112.79593551806047, -7.279063562277734], [112.79594045855684, -7.279207315533119], [112.7956456756074, -7.279194247057252], [112.79565226293587, -7.279055394477743]]]}}, {"type": "Feature", "properties": {"id": "G107", "nama_gedung": "Departemen Teknik Lingkungan", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK LINGKUNGAN", "lainnya": "", "alamat": "Departemen Teknik Lingkungan, Kampus ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.279894, 112.792427", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79221120722144, -7.279811630028191], [112.79264607382811, -7.279832049493442], [112.79262548842662, -7.279980090588758], [112.79221892674703, -7.279954566265448], [112.79221120722144, -7.279811630028191]]]}}, {"type": "Feature", "properties": {"id": "G108", "nama_gedung": "Departemen Teknik Lingkungan", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK LINGKUNGAN", "lainnya": "", "alamat": "Departemen Teknik Lingkungan, Kampus ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.279734, 112.792738", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79259718349954, -7.2796635888772965], [112.79288537912053, -7.27967124617942], [112.79286479371903, -7.2798116300281785], [112.79259461032436, -7.279791210562011], [112.79259718349954, -7.2796635888772965]]]}}, {"type": "Feature", "properties": {"id": "G109", "nama_gedung": "Departemen Teknik Lingkungan", "kategori": "Akademik", "fakultas": "FAKULTAS TEKNIK SIPIL, PERENCANAAN, DAN KEBUMIAN (FT-SPK)", "prodi": "TEKNIK LINGKUNGAN", "lainnya": "Kantin Teknik Lingkungan ITS", "alamat": "Departemen Teknik Lingkungan, Kampus ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.279577, 112.792766", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Kantin Teknik Lingkungan ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79240934171088, -7.2794900233278135], [112.79308351360993, -7.279507890372772], [112.7930680745588, -7.279729952157883], [112.79297801342727, -7.279727399724171], [112.79296000120097, -7.279640616970184], [112.7924041953605, -7.279627854799075], [112.79240934171088, -7.2794900233278135]]]}}, {"type": "Feature", "properties": {"id": "G110", "nama_gedung": "Departemen Teknik Mesin Industri", "kategori": "Akademik", "fakultas": "FAKULTAS VOKASI (FV)", "prodi": "TEKNIK MESIN INDUSTRI", "lainnya": "BENGKEL D3MITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.278534, 112.791802", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "BENGKEL D3MITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79160908422762, -7.278366950502004], [112.79200278003128, -7.27838737003304], [112.79200792638167, -7.278688558007617], [112.79159879152688, -7.278688558007612], [112.79160908422762, -7.278366950502004]]]}}, {"type": "Feature", "properties": {"id": "G111", "nama_gedung": "Departemen Teknik Mesin Industri", "kategori": "Akademik", "fakultas": "FAKULTAS VOKASI (FV)", "prodi": "TEKNIK MESIN INDUSTRI", "lainnya": "WORKSHOP NOGOGENI, Himpunan D3 Mesin ITS (D3MITS)", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.278755, 112.791848", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "WORKSHOP NOGOGENI, Himpunan D3 Mesin ITS (D3MITS)"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79170429170959, -7.278688558007607], [112.79200792638169, -7.278688558007599], [112.79196160922831, -7.278828942163963], [112.79171201123513, -7.278821284847492], [112.79170429170959, -7.278688558007607]]]}}, {"type": "Feature", "properties": {"id": "G112", "nama_gedung": "Departemen Teknik Kimia Industri", "kategori": "Akademik", "fakultas": "FAKULTAS VOKASI (FV)", "prodi": "TEKNIK KIMIA INDUSTRI", "lainnya": "Mechatronics and Industrial Automation-Service Center, MUSHOLA VOKASI ITS, KANTIN VOKASI ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.278697, 112.792284", "foto": "", "lantai": "3", "tahun_berdiri": "1995", "keterangan": "Mechatronics and Industrial Automation-Service Center, MUSHOLA VOKASI ITS, KANTIN VOKASI ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79200792638169, -7.278688558007599], [112.79200613801754, -7.278583894776891], [112.79229097565228, -7.27858901285196], [112.79229869517783, -7.278458838384286], [112.79242735393721, -7.278456285943377], [112.79242220758684, -7.278609432372853], [112.7925508663462, -7.278650271411886], [112.79255601269655, -7.278885095814216], [112.79243507346278, -7.278879990937212], [112.79244021981314, -7.278818732408629], [112.79196160922831, -7.278828942163963], [112.79200792638169, -7.278688558007599]]]}}, {"type": "Feature", "properties": {"id": "G114", "nama_gedung": "Departemen Teknik Instrumentasi", "kategori": "Akademik", "fakultas": "FAKULTAS VOKASI (FV)", "prodi": "TEKNIK INSTRUMENTASI", "lainnya": "Plasa DTIns", "alamat": "Gedung A Kampus ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.278301, 112.792231", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Plasa DTIns"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79186948955657, -7.278204308904269], [112.79257088170024, -7.2781993345682405], [112.7925661330902, -7.278418341470722], [112.79200278003128, -7.27838737003304], [112.79186751827613, -7.27838035451106], [112.79186948955657, -7.278204308904269]]]}}, {"type": "Feature", "properties": {"id": "G115", "nama_gedung": "Gedung Tower 3 Its", "kategori": "Akademik", "fakultas": "FAKULTAS VOKASI (FV)", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.277886, 112.792213", "foto": "", "lantai": "10", "tahun_berdiri": "2015", "keterangan": "Gedung Tower 3 ITS merupakan gedung bertingkat di kawasan Fakultas Vokasi, mendukung kegiatan akademik program vokasi teknologi terapan."}, "geometry": {"type": "Polygon", "coordinates": [[[112.7920027800313, -7.277723734799168], [112.79242992711238, -7.277746706804433], [112.79243250028756, -7.2780427903226075], [112.79198991415537, -7.278027475662655], [112.7920027800313, -7.277723734799168]]]}}, {"type": "Feature", "properties": {"id": "G116", "nama_gedung": "Maritime Challenge Indonesia", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Kampus ITS Gedung DC/Ex-Despro, JL. Teknik Sipil, No. 1, Sukolilo, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111", "koordinat": "-7.277633, 112.792105", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79198734098019, -7.277539958714675], [112.79220606087112, -7.277534853822352], [112.79221635357187, -7.277735220801931], [112.7920027800313, -7.277723734799168], [112.79198734098019, -7.277539958714675]]]}}, {"type": "Feature", "properties": {"id": "G118", "nama_gedung": "Gedung Graha Sepuluh Nopember", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Kampus ITS, Graha 10 Nopember, Jl. Raya ITS Lt 2, Keputih, Sukolilo, Surabaya, East Java 60001", "koordinat": "-7.276951, 112.791586", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79128743732926, -7.2768074060742745], [112.79128486415406, -7.276743594812048], [112.7916399623299, -7.27653684626007], [112.79198991415537, -7.276751252163998], [112.791984767805, -7.277174958768067], [112.7916193769284, -7.277361287449238], [112.79127971780369, -7.2771570916302055], [112.79127971780369, -7.277077965725332], [112.79111760776688, -7.277077965725341], [112.79111246141652, -7.277009049603303], [112.79105585156239, -7.27699883980652], [112.79106357108796, -7.276861007527533], [112.79112018094207, -7.276858455077552], [112.79112532729245, -7.276799748723275], [112.79128743732926, -7.2768074060742745]]]}}, {"type": "Feature", "properties": {"id": "G127", "nama_gedung": "Parkir Motor Pwk", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.279405, 112.794616", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79434632506484, -7.279354335860291], [112.79486507718258, -7.27935923653704], [112.79486013668624, -7.279467051411818], [112.79434961872909, -7.279437647357625], [112.79434632506484, -7.279354335860291]]]}}, {"type": "Feature", "properties": {"id": "G128", "nama_gedung": "Departemen Desain Produk Industri", "kategori": "Akademik", "fakultas": "FAKULTAS DESAIN KREATIF DAN BISNIS DIGITAL (F-DKBD)", "prodi": "DESAIN PRODUK INDUSTRI", "lainnya": "Lab Protomodel Despro ITS, Integrated Digital Design (iDIG) Laboratory, ", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.278963, 112.796080", "foto": "", "lantai": "3", "tahun_berdiri": "1977", "keterangan": "Lab Protomodel Despro ITS, Integrated Digital Design (iDIG) Laboratory, "}, "geometry": {"type": "Polygon", "coordinates": [[[112.79601436014823, -7.27880852265305], [112.79615588478354, -7.278816179969768], [112.7961430189076, -7.279114815219244], [112.79600921379786, -7.279119920093581], [112.79601436014823, -7.27880852265305]]]}}, {"type": "Feature", "properties": {"id": "G129", "nama_gedung": "Departemen Desain Produk Industri", "kategori": "Akademik", "fakultas": "FAKULTAS DESAIN KREATIF DAN BISNIS DIGITAL (F-DKBD)", "prodi": "DESAIN PRODUK INDUSTRI", "lainnya": "", "alamat": "Institut Teknologi Sepuluh Nopember, Jl. Raya ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.278835, 112.796547", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79615331160834, -7.278668138490319], [112.79677602000366, -7.2786834531283775], [112.79677344682848, -7.2791786261442155], [112.79663964171876, -7.279168416396831], [112.796629349018, -7.278831494602764], [112.79615588478354, -7.278816179969768], [112.79615331160834, -7.278668138490319]]]}}, {"type": "Feature", "properties": {"id": "G130", "nama_gedung": "Departemen Desain Komunikasi Visual", "kategori": "Akademik", "fakultas": "FAKULTAS DESAIN KREATIF DAN BISNIS DIGITAL (F-DKBD)", "prodi": "DKV", "lainnya": "", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.278513, 112.796926", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Akademik"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79686865431042, -7.278869781183003], [112.79688152018633, -7.278463943266072], [112.79673999555105, -7.278456285943361], [112.79672198332473, -7.278252090622729], [112.7970487765735, -7.278249538180603], [112.79704363022314, -7.278862123867227], [112.79686865431042, -7.278869781183003]]]}}, {"type": "Feature", "properties": {"id": "G131", "nama_gedung": "Gedung Forensik", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "Laboratorium Rekayasa Forensik, Kantor Penyelidikan Kejahatan Siber (KPKS) ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.276776, 112.796729", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Laboratorium Rekayasa Forensik, Kantor Penyelidikan Kejahatan Siber (KPKS) ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79639277772421, -7.276705786634896], [112.79698782448627, -7.276538282014223], [112.79706421562463, -7.276861326583808], [112.79644906593144, -7.277000913671517], [112.79639277772421, -7.276705786634896]]]}}, {"type": "Feature", "properties": {"id": "G132", "nama_gedung": "Its Robotic Center", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "PT TEKNO SAINS MEDIKA, Mushola Robotics Center ITS", "alamat": "Jalan Raya ITS Campus ITS Sukolilo Surabaya Jawa Timur 60111, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.277313, 112.797475", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "PT TEKNO SAINS MEDIKA, Mushola Robotics Center ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7971647302804, -7.277060736695821], [112.79763513886928, -7.276945078841651], [112.79781606524968, -7.2775552733912425], [112.79727328610859, -7.277666942892187], [112.7971647302804, -7.277060736695821]]]}}, {"type": "Feature", "properties": {"id": "G133", "nama_gedung": "Its Robotic Community", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "VI ROSE, BARUNASTRA, BAYUCARAKA, ABINARA-1 ITS, ICHIRO ITS", "alamat": "Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.277221, 112.798104", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "VI ROSE, BARUNASTRA, BAYUCARAKA, ABINARA-1 ITS, ICHIRO ITS"}, "geometry": {"type": "Polygon", "coordinates": [[[112.7977396741113, -7.27699692546962], [112.79799699163003, -7.276953055246341], [112.79802111514739, -7.27711258331044], [112.7982297026427, -7.277055590478761], [112.79843925611534, -7.277080677702153], [112.79845131787403, -7.277288064115442], [112.79838698849433, -7.277300028713299], [112.79842317377039, -7.2774994386303655], [112.79821812387266, -7.277539320603124], [112.79814977390677, -7.277300028713294], [112.79775889353783, -7.27736245545802], [112.7977396741113, -7.27699692546962]]]}}, {"type": "Feature", "properties": {"id": "G134", "nama_gedung": "Science Techno Park", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "Jl. Teknik Kimia, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.278023, 112.798745", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79846337963274, -7.277926175555083], [112.79876894418621, -7.277635037323338], [112.7989177058767, -7.27779456514493], [112.79870461480652, -7.27798599845602], [112.79874482066883, -7.278073738696297], [112.79905440580853, -7.278065762311525], [112.79905440580853, -7.278273148269456], [112.798608120737, -7.278277136460023], [112.79846337963274, -7.277926175555083]]]}}, {"type": "Feature", "properties": {"id": "G135", "nama_gedung": "Unit Inovasi Kemaritiman (Stp Maritim)", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "Alfatekelits", "alamat": "60111, Jl. Teknologi, Jl. Raya ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60117", "koordinat": "-7.279101, 112.798420", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Alfatekelits"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79880882840162, -7.2786247470129375], [112.79870075504375, -7.278933592142855], [112.79839454719648, -7.279232227314187], [112.79838425449574, -7.279456841671009], [112.79818354683113, -7.279451736800514], [112.79817840048075, -7.279079081097293], [112.79831690915687, -7.2789792612993836], [112.79838682767092, -7.279015270158166], [112.79880882840162, -7.2786247470129375]]]}}, {"type": "Feature", "properties": {"id": "G136", "nama_gedung": "Science Techno Park", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.279051, 112.798846", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79863127931371, -7.279158206649193], [112.79896064573768, -7.278839151919088], [112.7990584263948, -7.278943801895567], [112.79873935267156, -7.279260304114921], [112.79863127931371, -7.279158206649193]]]}}, {"type": "Feature", "properties": {"id": "G137", "nama_gedung": "Science Techno Park", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.279381, 112.798841", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79861584026258, -7.279293485786259], [112.79900696289106, -7.279237332187185], [112.79908930449703, -7.2794338697533], [112.7986775964671, -7.279541072025789], [112.79864414518963, -7.27947726115239], [112.79864157201446, -7.279341982070762], [112.79861584026258, -7.279293485786259]]]}}, {"type": "Feature", "properties": {"id": "G138", "nama_gedung": "Science Techno Park", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.278975, 112.799236", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79914591435116, -7.278775340945814], [112.79933375613983, -7.278790655580227], [112.7993389024902, -7.279163311523058], [112.7991356216504, -7.279158206649193], [112.79914334117598, -7.279056109160255], [112.79910217037298, -7.278989745779962], [112.79915106070155, -7.2789106201983556], [112.79914591435116, -7.278775340945814]]]}}, {"type": "Feature", "properties": {"id": "G139", "nama_gedung": "Science Techno Park", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.278687, 112.799285", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79922825595715, -7.278611984812914], [112.79934940104496, -7.278622500865762], [112.79934281371648, -7.278761353579245], [112.79921930130749, -7.278751552212663], [112.79922825595715, -7.278611984812914]]]}}, {"type": "Feature", "properties": {"id": "G140", "nama_gedung": "Science Techno Park", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.279869, 112.799626", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79951079059273, -7.279837869040878], [112.79961289418415, -7.279762725405118], [112.79973475976104, -7.279895043537907], [112.79965077132293, -7.2799799884914425], [112.79951079059273, -7.279837869040878]]]}}, {"type": "Feature", "properties": {"id": "G141", "nama_gedung": "Science Techno Park", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.279616, 112.799389", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79923082913231, -7.2795438286553305], [112.79933622638801, -7.279453982943524], [112.79954372723508, -7.279684314641352], [112.79944656414001, -7.279782328093932], [112.79923082913231, -7.2795438286553305]]]}}, {"type": "Feature", "properties": {"id": "G142", "nama_gedung": "Science Techno Park", "kategori": "Penunjang", "fakultas": "Fasilitas Umum / Penunjang", "prodi": "", "lainnya": "", "alamat": "", "koordinat": "-7.278932, 112.799612", "foto": "", "lantai": "", "tahun_berdiri": "", "keterangan": "Penunjang"}, "geometry": {"type": "Polygon", "coordinates": [[[112.79953446380443, -7.278841704357815], [112.79969400066607, -7.2788365994803], [112.79967598843973, -7.27903568965968], [112.79953703697963, -7.279022927471334], [112.79953446380443, -7.278841704357815]]]}}]}
+
+features = GEOJSON_DATA.features;
+
+/* ══ INIT STATS & BUILD PANELS ══ */
+(function() {
+  document.getElementById('stat-count').textContent = features.length;
+  const prodiSet = new Set();
+  features.forEach(function(f) {
+    const pr = (f.properties.prodi || '').replace(/'/g, '').trim();
+    if (pr) pr.split(',').forEach(function(p) { const t = p.trim(); if (t) prodiSet.add(t.toUpperCase()); });
+  });
+  const fakSet = new Set(features.map(function(f) { return f.properties.fakultas; }).filter(Boolean));
+  document.getElementById('stat-total-gedung').textContent = features.length;
+  document.getElementById('stat-total-prodi').textContent = prodiSet.size;
+  document.getElementById('stat-total-fak').textContent = fakSet.size;
+  buildFilter();
+  buildFakPanel();
+  buildLegend();
+  render(features);
+})();
+
+/* ══ BUILD FILTER DROPDOWN ══ */
+function buildFilter() {
+  const faks = [...new Set(features.map(f => f.properties.fakultas))].sort();
+  const sel = document.getElementById('filter-fak');
+  faks.forEach(f => {
+    const c = cfg(f);
+    const o = document.createElement('option');
+    o.value = f;
+    o.textContent = c.acro + ' — ' + c.fullName;
+    sel.appendChild(o);
+  });
+}
+
+/* ══ BUILD LEGENDA ══ */
+function buildLegend() {
+  const grid = document.getElementById('legend-grid');
+  // Hanya tampilkan fakultas yang benar-benar ada di data
+  const fakInData = new Set(features.map(f => f.properties.fakultas).filter(Boolean));
+  Object.entries(FAK).forEach(([key, c]) => {
+    if (!fakInData.has(key)) return;
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.title = c.fullName;
+    item.innerHTML = `<div class="legend-dot" style="background:${c.fill}"></div><span class="legend-text">${c.acro} — ${c.fullName}</span>`;
+    item.style.cursor = 'pointer';
+    item.addEventListener('click', () => {
+      filterVal = key;
+      document.getElementById('filter-fak').value = key;
+      updateFilterClearBtn();
+      render(getFiltered());
+      switchTab('gedung');
+    });
+    grid.appendChild(item);
+  });
+  // Fasilitas Umum / Penunjang juga ada di data
+  const otherFak = [...fakInData].filter(k => !FAK[k]);
+  otherFak.forEach(key => {
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.innerHTML = `<div class="legend-dot" style="background:#6B7280"></div><span class="legend-text">${key}</span>`;
+    item.style.cursor = 'pointer';
+    item.addEventListener('click', () => {
+      filterVal = key;
+      document.getElementById('filter-fak').value = key;
+      updateFilterClearBtn();
+      render(getFiltered());
+      switchTab('gedung');
+    });
+    grid.appendChild(item);
+  });
+}
+
+/* ══ BUILD FAKULTAS PANEL (accordion) ══ */
+function buildFakPanel() {
+  const panel = document.getElementById('panel-fak');
+  panel.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 6px;';
+
+  Object.entries(FAK).forEach(([fakName, c]) => {
+    const gedungList = features.filter(f => f.properties.fakultas === fakName);
+    const group = document.createElement('div');
+    group.className = 'fak-group';
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'fak-group-header';
+    header.innerHTML = `
+      <div class="fak-icon" style="background:${c.grad}">${c.icon}</div>
+      <div class="fak-header-info">
+        <div class="fak-name">${c.fullName}</div>
+        <div class="fak-meta">
+          <span class="fak-acro">${c.acro}</span>
+          ${gedungList.length ? `<span class="fak-count-badge">${gedungList.length} gedung</span>` : ''}
+
+        </div>
+      </div>
+      <span class="fak-chevron">▼</span>`;
+
+    // Body
+    const body = document.createElement('div');
+    body.className = 'fak-group-body';
+
+    let bodyHtml = '<div class="fak-prodi-section">';
+
+    // Prodi chips — dari data GeoJSON aktual
+    const prodiFromData = new Set();
+    gedungList.forEach(gf => {
+      const pr = (gf.properties.prodi || '').replace(/'/g,'').trim();
+      if (pr) pr.split(',').forEach(p => { const t = p.trim(); if(t) prodiFromData.add(t); });
+    });
+    const prodiArr = [...prodiFromData];
+    if (prodiArr.length) {
+      bodyHtml += `<div class="fak-prodi-label">Program Studi</div>
+      <div class="fak-prodi-chips">
+        ${prodiArr.map(p => `<span class="fak-prodi-chip">${p}</span>`).join('')}
+      </div>`;
+    }
+
+    // Gedung list
+    if (gedungList.length) {
+      bodyHtml += `<div class="fak-gedung-label">Gedung</div>
+      <div class="fak-gedung-list">
+        ${gedungList.map(f => {
+          const p = f.properties;
+          return `<div class="fak-gedung-item" data-id="${p.id}">
+            <div class="fak-gedung-dot" style="background:${c.fill}"></div>
+            <span class="fak-gedung-name">${p.nama_gedung}</span>
+            <span class="fak-gedung-floor">${p.kategori || ""}</span>
+          </div>`;
+        }).join('')}
+      </div>
+      <button class="fak-show-all-btn" data-fak="${fakName}">Lihat semua di peta →</button>`;
+    }
+
+    bodyHtml += '</div>';
+    body.innerHTML = bodyHtml;
+
+    // Toggle accordion
+    header.addEventListener('click', () => {
+      const isOpen = header.classList.contains('open');
+      // Close all others
+      panel.querySelectorAll('.fak-group-header.open').forEach(h => {
+        h.classList.remove('open');
+        h.nextElementSibling.classList.remove('open');
+      });
+      if (!isOpen) {
+        header.classList.add('open');
+        body.classList.add('open');
+      }
+    });
+
+    // Gedung item click
+    body.querySelectorAll('.fak-gedung-item').forEach(el =>
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        focusBuilding(el.dataset.id);
+      })
+    );
+
+    group.appendChild(header);
+    group.appendChild(body);
+    wrap.appendChild(group);
+  });
+
+  panel.appendChild(wrap);
+
+  // "Lihat semua" button handler (delegated)
+  panel.addEventListener('click', e => {
+    const btn = e.target.closest('.fak-show-all-btn');
+    if (!btn) return;
+    filterVal = btn.dataset.fak;
+    document.getElementById('filter-fak').value = filterVal;
+    updateFilterClearBtn();
+    render(getFiltered());
+    switchTab('gedung');
+  });
+}
+
+/* ══ FILTER ══ */
+function getFiltered() {
+  return features.filter(f => !filterVal || f.properties.fakultas === filterVal);
+}
+
+function clearFilter() {
+  filterVal = '';
+  document.getElementById('filter-fak').value = '';
+  updateFilterClearBtn();
+  render(features);
+}
+
+function updateFilterClearBtn() {
+  const btn = document.getElementById('filter-clear-btn');
+  btn.classList.toggle('hidden', !filterVal);
+}
+
+/* ══ RENDER ══ */
+function render(fs) { renderList(fs); renderMap(fs); }
+
+/* ══ SIDEBAR LIST ══ */
+function renderList(fs) {
+  document.getElementById('count-shown').textContent = fs.length;
+  const list = document.getElementById('blist');
+  if (!fs.length) {
+    list.innerHTML = '<div class="no-result"><div class="nr-ico">🔍</div><p>Tidak ada gedung ditemukan.</p></div>';
+    return;
+  }
+  const katColor = {
+    'Akademik':       {bg:'rgba(37,99,235,.18)',  txt:'#93C5FD'},
+    'Fasilitas Umum': {bg:'rgba(5,150,105,.18)',  txt:'#6EE7B7'},
+    'Penunjang':      {bg:'rgba(217,119,6,.18)',   txt:'#FCD34D'},
+    'Pnunjang':       {bg:'rgba(217,119,6,.18)',   txt:'#FCD34D'},
+  };
+  list.innerHTML = fs.map(f => {
+    const p = f.properties, c = cfg(p.fakultas);
+    const kat = (p.kategori || '').trim();
+    const ks = katColor[kat] || {bg:'rgba(255,255,255,.08)', txt:'rgba(255,255,255,.45)'};
+    const prodiShort = (p.prodi || '').replace(/'/g,'').split(',')[0].trim();
+    return `<div class="bcard" data-id="${p.id}">
+      <div class="bc-icon" style="background:${c.grad}">${c.icon}</div>
+      <div class="bc-body">
+        <div class="bc-name">${p.nama_gedung}</div>
+        <div class="bc-fak">${c.acro} · ${c.fullName}</div>
+        <div class="bc-pills">
+          <span class="bc-pill" style="background:${ks.bg};color:${ks.txt}">${kat || 'Lainnya'}</span>
+          ${prodiShort ? `<span class="bc-pill"><span class="bc-pill-dot" style="background:${c.fill}"></span>${prodiShort}</span>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.bcard').forEach(el =>
+    el.addEventListener('click', () => focusBuilding(el.dataset.id))
+  );
+}
+
+/* ══ MAP LAYERS ══ */
+function renderMap(fs) {
+  Object.values(layers).forEach(l => map.removeLayer(l));
+  layers = {};
+  fs.forEach(f => {
+    const p = f.properties, c = cfg(p.fakultas);
+    const layer = L.geoJSON(f, {
+      style: { fillColor: c.fill, fillOpacity: .38, color: c.stroke, weight: 2.5 }
+    });
+    const tipKat = p.kategori ? ` · ${p.kategori}` : '';
+    layer.bindTooltip(`<b>${p.nama_gedung}</b><br><small style='color:#888'>${c.acro}${tipKat}</small>`, { sticky: true });
+    layer.on('click',     () => { openPopup(p, layer); highlightCard(p.id); });
+    layer.on('mouseover', function() { this.setStyle({ fillOpacity: .7, weight: 3.5 }); });
+    layer.on('mouseout',  function() { this.setStyle({ fillOpacity: .38, weight: 2.5 }); });
+    layer.addTo(map);
+    layers[p.id] = layer;
+  });
+}
+
+/* ══ POPUP ══ */
+function openPopup(p, layer) {
+  const c = cfg(p.fakultas);
+  const center = layer.getBounds().getCenter();
+
+  // Prodi rows
+  const prodiRaw = (p.prodi || '').replace(/'/g, '').trim();
+  const prodiList = prodiRaw
+    ? prodiRaw.split(/[,·]+/).map(s => s.trim()).filter(Boolean)
+    : [];
+  const prodiRows = prodiList.map(s =>
+    `<div class="pu-prodi-row" onclick="zoomToProdi(${center.lat},${center.lng})" title="Zoom ke lokasi">
+      <span class="pu-prodi-row-name">${s}</span>
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </div>`
+  ).join('');
+
+  const katColor = {
+    'Akademik':   {bg:'#DBEAFE', txt:'#1E40AF'},
+    'Fasilitas Umum': {bg:'#D1FAE5', txt:'#065F46'},
+    'Penunjang':  {bg:'#FEF3C7', txt:'#92400E'},
+    'Pnunjang':   {bg:'#FEF3C7', txt:'#92400E'},
+  };
+  const kat = (p.kategori || '').trim();
+  const katStyle = katColor[kat] || {bg:'#F3F4F6', txt:'#374151'};
+
+  // Keterangan/deskripsi
+  const keterangan = (p.keterangan || '').trim();
+  const descIsRich = keterangan.length > 40 &&
+    !['Akademik','Penunjang','Fasilitas Umum','Pnunjang'].includes(keterangan);
+  const descHtml = descIsRich
+    ? `<div class="pu-desc" style="margin-bottom:10px">${keterangan}</div>`
+    : '';
+
+  // Lainnya: fasilitas/lab
+  const lainnya = (p.lainnya || '').trim();
+  const lainnyaList = lainnya ? lainnya.split(',').map(s=>s.trim()).filter(Boolean) : [];
+  const lainnyaHtml = lainnyaList.length
+    ? `<div class="pu-section-label" style="margin-bottom:5px">Fasilitas &amp; Laboratorium</div>
+       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">
+         ${lainnyaList.map(l => `<span style="font-size:10px;padding:2px 8px;background:#EEF4FF;color:#2563EB;border-radius:100px;font-weight:600">${l}</span>`).join('')}
+       </div>`
+    : '';
+
+  // Info row: lantai + tahun
+  const lantai = p.lantai ? `${p.lantai} lantai` : null;
+  const tahun  = p.tahun_berdiri ? `Berdiri ${p.tahun_berdiri}` : null;
+  const infoRow = (lantai || tahun) ? `
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      ${lantai ? `<div style="flex:1;background:#F0F5FF;border-radius:8px;padding:7px 10px;text-align:center"><div style="font-family:'Fraunces',serif;font-size:18px;font-weight:700;color:#243E80;line-height:1">${p.lantai}</div><div style="font-size:9px;color:#8AAAD4;margin-top:2px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Lantai</div></div>` : ''}
+      ${tahun  ? `<div style="flex:1;background:#F0F5FF;border-radius:8px;padding:7px 10px;text-align:center"><div style="font-family:'Fraunces',serif;font-size:18px;font-weight:700;color:#243E80;line-height:1">${p.tahun_berdiri}</div><div style="font-size:9px;color:#8AAAD4;margin-top:2px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Berdiri</div></div>` : ''}
+    </div>` : '';
+
+  // Alamat bersih
+  const alamat = (p.alamat || '').trim();
+  const alamatHtml = alamat
+    ? `<div class="pu-alamat" style="margin-bottom:8px">
+        <span>📍</span>
+        <span class="pu-alamat-text">${alamat}</span>
+       </div>`
+    : '';
+
+  // Website ITS department
+  // Per-departemen: jika ada, pakai link departemen; fallback ke website fakultas
+  const deptWebMap = {
+    // FSAD
+    'BIOLOGI':'https://www.its.ac.id/biologi/',
+    'MATEMATIKA':'https://www.its.ac.id/matematika/',
+    'STATISTIKA':'https://www.its.ac.id/statistika/',
+    'FISIKA':'https://www.its.ac.id/fisika/',
+    'KIMIA':'https://www.its.ac.id/kimia/',
+    'AKTUARIA':'https://www.its.ac.id/aktuaria/',
+    // FT-EIC
+    'TEKNIK ELEKTRO':'https://www.its.ac.id/ee/',
+    'TEKNIK KOMPUTER':'https://www.its.ac.id/compeng/',
+    'TEKNIK INFORMATIKA':'https://www.its.ac.id/informatika/',
+    'SISTEM INFORMASI':'https://www.its.ac.id/si/',
+    'TEKNOLOGI INFORMASI':'https://www.its.ac.id/ti/',
+    'TEKNIK BIOMEDIK':'https://www.its.ac.id/biomedik/',
+    // FT-IRS
+    'TEKNIK MESIN':'https://www.its.ac.id/mesin/',
+    'TEKNIK KIMIA':'https://www.its.ac.id/tekim/',
+    'TEKNIK FISIKA':'https://www.its.ac.id/tfisika/',
+    'TEKNIK SISTEM INDUSTRI':'https://www.its.ac.id/tsi/',
+    'TEKNIK INDUSTRI':'https://www.its.ac.id/tsi/',
+    'TEKNIK MATERIAL DAN METALURGI':'https://www.its.ac.id/tmm/',
+    // FT-SPK
+    'TEKNIK SIPIL':'https://www.its.ac.id/sipil/',
+    'TEKNIK ARSITEKTUR':'https://www.its.ac.id/arsitektur/',
+    'TEKNIK LINGKUNGAN':'https://www.its.ac.id/tl/',
+    'PWK':'https://www.its.ac.id/pwk/',
+    'TEKNIK GEOMATIKA':'https://www.its.ac.id/geomatika/',
+    'TEKNIK GEOFISIKA':'https://www.its.ac.id/geofisika/',
+    // FTK
+    'TEKNIK PERKAPALAN':'https://www.its.ac.id/na/',
+    'TEKNIK SISTEM PERKAPALAN':'https://www.its.ac.id/mne/',
+    'TEKNIK KELAUTAN':'https://www.its.ac.id/oe/',
+    'TEKNIK TRANSPORTASI LAUT':'https://www.its.ac.id/ttl/',
+    // F-DKBD
+    'DESAIN PRODUK INDUSTRI':'https://www.its.ac.id/despro/',
+    'DESAIN INTERIOR':'https://www.its.ac.id/interior/',
+    'DKV':'https://www.its.ac.id/dkv/',
+    'STUDI PEMBANGUNAN':'https://www.its.ac.id/studipembangunan/',
+    // FV
+    'TEKNIK INSTRUMENTASI':'https://www.its.ac.id/dtins/',
+    'TEKNIK MESIN INDUSTRI':'https://www.its.ac.id/d3mesin/',
+    'TEKNIK KIMIA INDUSTRI':'https://vokasi.its.ac.id/',
+    // FKK
+    'TEKNOLOGI KEDOKTERAN':'https://www.its.ac.id/fkk/',
+    'KEDOKTERAN':'https://www.its.ac.id/fkk/',
+  };
+  const fakWebMap = {
+    'FSAD':'https://www.its.ac.id/fsad/',
+    'FT-EIC':'https://www.its.ac.id/fteic/',
+    'FT-IRS':'https://www.its.ac.id/ftirs/',
+    'FT-SPK':'https://www.its.ac.id/ftspk/',
+    'FTK':'https://www.its.ac.id/ftk/',
+    'F-DKBD':'https://www.its.ac.id/fdkbd/',
+    'FV':'https://vokasi.its.ac.id/',
+    'FKK':'https://www.its.ac.id/fkk/',
+    'SIMT':'https://simt.its.ac.id/',
+    'Pusat':'https://www.its.ac.id/',
+  };
+  // Cari link departemen dari prodi pertama, fallback ke web fakultas
+  const firstProdi = prodiList[0] ? prodiList[0].toUpperCase().trim() : '';
+  const webUrl = deptWebMap[firstProdi] || fakWebMap[c.acro];
+  const webLabel = deptWebMap[firstProdi]
+    ? (prodiList[0] ? prodiList[0].split(' ').map(w=>w[0].toUpperCase()+w.slice(1).toLowerCase()).join(' ') : c.acro)
+    : c.acro;
+  const websiteHtml = webUrl
+    ? `<a class="pu-website" href="${webUrl}" target="_blank" rel="noopener">
+        <span class="pu-website-ico">🌐</span>
+        <span class="pu-website-text">Website ${webLabel} — ITS</span>
+        <span class="pu-website-arr">↗</span>
+       </a>`
+    : '';
+
+  const html = `<div>
+  <div class="pu-header" style="background:${c.grad}">
+    <img src="${p.foto || ''}" alt="${p.nama_gedung}"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+    <div class="pu-header-placeholder">
+      <div class="pu-ph-ico">${c.icon}</div>
+      <span>Foto belum tersedia</span>
+    </div>
+    <div class="pu-overlay"></div>
+    <div class="pu-header-id">${p.id}</div>
+    <div class="pu-header-bottom">
+      <div style="display:flex;gap:5px;margin-bottom:4px;flex-wrap:wrap">
+        <div class="pu-fak-tag" style="background:${c.tag};color:${c.tagTxt}">${c.acro}</div>
+        ${kat ? `<div class="pu-fak-tag" style="background:${katStyle.bg};color:${katStyle.txt}">${kat}</div>` : ''}
+      </div>
+      <div class="pu-title">${p.nama_gedung}</div>
+    </div>
+  </div>
+  <div class="pu-body">
+    ${infoRow}
+    ${descHtml}
+    ${prodiRows ? `<div class="pu-section-label" style="margin-bottom:3px">Program Studi</div>
+    <div style="margin-bottom:10px">${prodiRows}</div>` : ''}
+    ${lainnyaHtml}
+    ${websiteHtml}
+    ${alamatHtml}
+    <div class="pu-coord">
+      <span>🗺️</span>
+      <span class="pu-coord-val">${p.koordinat}</span>
+      <button class="pu-coord-copy" onclick="copyCoord('${p.koordinat}')">Salin</button>
+    </div>
+    <div class="pu-actions" style="margin-top:9px">
+      <button class="pu-btn pu-btn-primary" onclick="goMaps('${p.koordinat}')">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+        Google Maps
+      </button>
+      <button class="pu-btn pu-btn-outline" onclick="copyCoord('${p.koordinat}')">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Salin Koordinat
+      </button>
+    </div>
+  </div>
+</div>`;
+
+  L.popup({ maxWidth: 340 })
+    .setLatLng(center)
+    .setContent(html)
+    .openOn(map);
+}
+
+function copyCoord(c) { navigator.clipboard.writeText(c).then(() => toast('✅ Koordinat disalin!')); }
+function goMaps(c) { const [lat, lng] = c.split(',').map(s => s.trim()); window.open(`https://www.google.com/maps?q=${lat},${lng}`, '_blank'); }
+function zoomToProdi(lat, lng) { map.setView([lat, lng], 19, { animate: true }); toast('📍 Zoom ke lokasi gedung'); }
+
+/* ══ FOCUS ══ */
+function focusBuilding(id) {
+  const f = features.find(f => f.properties.id === id);
+  const l = layers[id];
+  if (!f || !l) return;
+  map.fitBounds(l.getBounds(), { padding: [80, 80] });
+  setTimeout(() => { openPopup(f.properties, l); highlightCard(id); }, 300);
+}
+function highlightCard(id) {
+  document.querySelectorAll('.bcard').forEach(el => el.classList.remove('active'));
+  const el = document.querySelector(`.bcard[data-id="${id}"]`);
+  if (el) { el.classList.add('active'); el.scrollIntoView({ behavior:'smooth', block:'nearest' }); }
+}
+
+/* ══ SEARCH ══ */
+const si = document.getElementById('search-input');
+const sr = document.getElementById('search-results');
+si.addEventListener('input', function() {
+  const q = this.value.trim().toLowerCase();
+  if (!q) { sr.classList.remove('show'); return; }
+  const hits = features.filter(f => {
+    const p = f.properties;
+    return [p.nama_gedung, p.fakultas, p.prodi, p.fungsi, p.keterangan].some(s => s && s.toLowerCase().includes(q));
+  }).slice(0, 8);
+  sr.innerHTML = !hits.length
+    ? `<div class="sr-item"><span class="sr-ico">🔍</span><div><div class="sr-name">Tidak ditemukan</div><div class="sr-sub">Coba kata kunci lain</div></div></div>`
+    : hits.map(f => {
+        const p = f.properties, c = cfg(p.fakultas);
+        return `<div class="sr-item" data-id="${p.id}">
+          <span class="sr-ico">${c.icon}</span>
+          <div>
+            <div class="sr-name">${p.nama_gedung}</div>
+            <div class="sr-sub">${c.acro} · ${p.lantai} Lantai</div>
+          </div>
+        </div>`;
+      }).join('');
+  sr.querySelectorAll('.sr-item[data-id]').forEach(el =>
+    el.addEventListener('click', () => { focusBuilding(el.dataset.id); si.value = ''; sr.classList.remove('show'); })
+  );
+  sr.classList.add('show');
+});
+document.addEventListener('click', e => { if (!e.target.closest('#search-wrap')) sr.classList.remove('show'); });
+
+/* ══ FILTER DROPDOWN ══ */
+document.getElementById('filter-fak').addEventListener('change', function() {
+  filterVal = this.value;
+  updateFilterClearBtn();
+  render(getFiltered());
+});
+
+/* ══ SIDEBAR TOGGLE ══ */
+document.getElementById('tog-btn').addEventListener('click', () => {
+  sideOpen = !sideOpen;
+  document.getElementById('sidebar').classList.toggle('closed', !sideOpen);
+  setTimeout(() => map.invalidateSize(), 370);
+});
+
+/* ══ TOAST ══ */
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2400);
+}
+/* ══ LEGEND TOGGLE ══ */
+document.getElementById('legend-toggle-btn').addEventListener('click', function() {
+  const body = document.getElementById('legend-body');
+  const collapsed = body.classList.toggle('collapsed');
+  this.textContent = collapsed ? '+' : '−';
+});
+
+</script>
+</body>
+</html>
